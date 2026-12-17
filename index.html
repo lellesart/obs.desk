@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>obs.desk</title>
+    <title>obs.desk — Controle Remoto OBS</title>
     <meta name="description" content="Painel de controle dinâmico para OBS Studio via WebSocket">
-    <meta name="theme-color" content="#09090b">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2309090b'/%3E%3Ctext x='50%25' y='45%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial, sans-serif' font-weight='900' font-size='36' fill='%23ffffff'%3Eobs%3C/text%3E%3Ctext x='50%25' y='75%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial, sans-serif' font-weight='900' font-size='26' fill='%23a1a1aa'%3E.desk%3C/text%3E%3C/svg%3E">
+    <meta name="theme-color" content="#0f0f11">
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23151518' stroke='%233a3a45' stroke-width='4'/%3E%3Crect x='14' y='78' width='72' height='6' rx='3' fill='%2300e600'/%3E%3Ccircle cx='50' cy='44' r='22' fill='%232563eb'/%3E%3Ccircle cx='50' cy='44' r='9' fill='%23f4f4f8'/%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Alpine.js -->
@@ -14,473 +16,1242 @@
     <!-- OBS WebSocket JS -->
     <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js@5.0.5/dist/obs-ws.min.js"></script>
     <!-- Fontes -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #09090b; 
+        :root {
+            --studio-bg: #0f0f11;
+            --studio-panel: #151518;
+            --studio-panel-2: #1b1b20;
+            --studio-field: #212127;
+            --studio-border: #3a3a45;
+            --studio-border-strong: #525264;
+            --studio-text: #f4f4f8;
+            --studio-muted: #a4a4b5;
+            --studio-dim: #9292a4;
+            --studio-blue: #93c5fd;
+            --bndes-blue: #2e6be6;
+            --bndes-blue-strong: #2563eb;
+            --bndes-green: #00e600;
+            --status-ok: #34d399;
+            --status-ok-text: #6ee7b7;
+            --status-ok-bg: rgba(16, 185, 129, 0.14);
+            --status-ok-border: rgba(52, 211, 153, 0.45);
+            --status-live: #ef4444;
+            --status-live-text: #fca5a5;
+            --status-live-bg: rgba(239, 68, 68, 0.16);
+            --status-live-border: rgba(248, 113, 113, 0.58);
+            --status-warn: #fbbf24;
+            --status-warn-text: #fde68a;
+            --status-warn-bg: rgba(245, 158, 11, 0.15);
+            --status-warn-border: rgba(251, 191, 36, 0.48);
         }
-        ::-webkit-scrollbar { width: 4px; height: 4px; }
-        ::-webkit-scrollbar-track { background: #18181b; }
-        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 2px; }
+
+        [x-cloak] {
+            display: none !important;
+        }
+
+        html,
+        body {
+            background-color: var(--studio-bg);
+            color: var(--studio-text);
+            color-scheme: dark;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        /* Foco visível acessível */
+        :is(button, input, select, textarea, a, [tabindex]):focus-visible {
+            outline: 2px solid var(--studio-blue) !important;
+            outline-offset: 2px !important;
+        }
+
+        /* Scrollbar padrão Subtexto */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #141418;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #3a3a45;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #525264;
+        }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #3a3a45 #141418;
+        }
+
+        /* Cabeçalho */
+        #appHeader {
+            min-height: 62px;
+            background: var(--studio-panel);
+            border-bottom: 1px solid var(--studio-border);
+        }
+
+        .studio-card {
+            background: var(--studio-panel-2);
+            border: 1px solid var(--studio-border);
+            border-radius: 7px;
+        }
+
+        .studio-subcard {
+            background: var(--studio-panel);
+            border: 1px solid var(--studio-border);
+            border-radius: 6px;
+        }
+
+        .studio-input,
+        .studio-select {
+            background-color: var(--studio-field);
+            border: 1px solid var(--studio-border);
+            color: var(--studio-text);
+            border-radius: 5px;
+            font-size: 12px;
+            height: 32px;
+            padding: 0 10px;
+            box-shadow: none;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .studio-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23a4a4b5' stroke-width='2.2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 12px 12px;
+            padding-right: 26px;
+            cursor: pointer;
+        }
+
+        .studio-select option {
+            background-color: var(--studio-panel);
+            color: var(--studio-text);
+        }
+
+        .studio-input::placeholder {
+            color: var(--studio-dim);
+            opacity: 1;
+        }
+
+        .studio-input:focus,
+        .studio-select:focus {
+            border-color: var(--studio-blue);
+            outline: none;
+        }
+
+        .studio-input[readonly],
+        .studio-input:disabled,
+        .studio-select:disabled {
+            background-color: #17171c;
+            color: var(--studio-muted);
+            cursor: not-allowed;
+        }
+
+        .studio-btn {
+            background-color: var(--studio-field);
+            border: 1px solid var(--studio-border);
+            color: #e4e4ec;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            min-height: 30px;
+            padding: 0 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            cursor: pointer;
+        }
+
+        .studio-btn:hover:not(:disabled) {
+            background-color: #2c2c35;
+            border-color: var(--studio-border-strong);
+            color: #ffffff;
+        }
+
+        .studio-btn:disabled {
+            background-color: #1a1a20;
+            border-color: #2b2b34;
+            color: #7a7a8c;
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .studio-btn-primary {
+            background-color: var(--bndes-blue-strong);
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+
+        .studio-btn-primary:hover:not(:disabled) {
+            background-color: #1d4ed8;
+            border-color: #60a5fa;
+            color: #ffffff;
+        }
+
+        .studio-btn-program {
+            background-color: var(--bndes-blue-strong);
+            border: 1px solid #60a5fa;
+            color: #ffffff;
+            min-height: 40px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            border-radius: 6px;
+        }
+
+        .studio-btn-program:hover:not(:disabled) {
+            background-color: #1d4ed8;
+            border-color: #93c5fd;
+        }
+
+        .studio-btn-program:disabled {
+            background-color: #1c222e;
+            border-color: #313b4e;
+            color: #94a3b8;
+            opacity: 0.72;
+        }
+
+        .studio-btn-live {
+            background-color: #dc2626;
+            border: 1px solid #f87171;
+            color: #ffffff;
+            min-height: 40px;
+            font-size: 12px;
+            font-weight: 800;
+            border-radius: 6px;
+        }
+
+        .studio-btn-live:hover:not(:disabled) {
+            background-color: #b91c1c;
+            border-color: #fca5a5;
+        }
+
+        .studio-btn-live-outline {
+            background-color: rgba(220, 38, 38, 0.12);
+            border: 1px solid rgba(248, 113, 113, 0.48);
+            color: #fca5a5;
+        }
+
+        .studio-btn-live-outline:hover:not(:disabled) {
+            background-color: #dc2626;
+            border-color: #f87171;
+            color: #ffffff;
+        }
+
+        /* Status Pills */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .status-pill-ok {
+            background: var(--status-ok-bg);
+            border: 1px solid var(--status-ok-border);
+            color: var(--status-ok-text);
+        }
+
+        .status-pill-ok:hover {
+            background: rgba(16, 185, 129, 0.22);
+        }
+
+        .status-pill-live {
+            background: var(--status-live-bg);
+            border: 1px solid var(--status-live-border);
+            color: var(--status-live-text);
+        }
+
+        .status-pill-live:hover {
+            background: rgba(239, 68, 68, 0.24);
+        }
+
+        .status-pill-warn {
+            background: var(--status-warn-bg);
+            border: 1px solid var(--status-warn-border);
+            color: var(--status-warn-text);
+        }
+
+        .status-pill-idle {
+            background: var(--studio-field);
+            border: 1px solid var(--studio-border);
+            color: #d4d4e0;
+        }
+
+        .status-pill-idle:hover {
+            background: #2b2b34;
+            border-color: var(--studio-border-strong);
+        }
+
+        .status-ok {
+            color: var(--status-ok-text);
+        }
+
+        .status-live {
+            color: var(--status-live-text);
+        }
+
+        .status-warn {
+            color: var(--status-warn-text);
+        }
+
+        .on-air-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--status-live);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+            animation: on-air-pulse 1.4s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes on-air-pulse {
+            50% {
+                opacity: 0.45;
+                box-shadow: 0 0 2px rgba(239, 68, 68, 0.25);
+            }
+        }
+
+        /* Popovers e Modais */
+        .obs-popover,
+        .studio-modal {
+            background-color: var(--studio-panel);
+            border: 1px solid var(--studio-border-strong);
+            border-radius: 8px;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7);
+        }
+
+        /* Toasts semânticos */
+        .toast-base {
+            background-color: var(--studio-panel-2);
+            border: 1px solid var(--studio-border);
+            color: var(--studio-text);
+            border-radius: 6px;
+        }
+
+        .toast-success {
+            background-color: #102821;
+            border-color: var(--status-ok-border);
+            color: #d1fae5;
+        }
+
+        .toast-error {
+            background-color: #2d1316;
+            border-color: var(--status-live-border);
+            color: #fee2e2;
+        }
+
+        .toast-warn {
+            background-color: #2b200d;
+            border-color: var(--status-warn-border);
+            color: #fef3c7;
+        }
+
+        /* Banner NO AR / PRÓXIMO */
+        .on-air-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 12px;
+            color: #fecaca;
+            background: #271517;
+            border: 1px solid #8a343a;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .on-air-banner.is-possible {
+            background: #291d12;
+            border-color: #9a6723;
+            color: #fde68a;
+        }
+
+        /* Range Slider Subtexto */
+        input[type="range"].studio-range {
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--studio-field);
+            height: 6px;
+            border-radius: 3px;
+            border: 1px solid var(--studio-border);
+            cursor: pointer;
+        }
+
+        input[type="range"].studio-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--studio-blue);
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        input[type="range"].studio-range::-webkit-slider-thumb:hover {
+            background: #bfdbfe;
+        }
+
+        input[type="range"].studio-range::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--studio-blue);
+            cursor: pointer;
+            border: none;
+        }
+
+        kbd.studio-kbd {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 26px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            background: var(--studio-field);
+            border: 1px solid var(--studio-border-strong);
+            color: var(--studio-text);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .preview-stage {
+            background-color: var(--studio-panel);
+            background-image: linear-gradient(rgba(255, 255, 255, .015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, .015) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+
+            .on-air-dot {
+                animation: none !important;
+            }
+        }
     </style>
 </head>
-<body x-data="controlPanelApp()" x-init="init()" class="text-zinc-100 min-h-screen flex flex-col p-4 md:p-8 selection:bg-zinc-800 selection:text-white">
-    <!-- HTTPS Warning Banner -->
-    <div x-show="showHttpsWarning" class="max-w-6xl mx-auto w-full mb-4 bg-amber-950/40 border border-amber-800/60 p-3.5 rounded-xl text-amber-200 text-xs flex items-center justify-between shadow-lg">
-        <div class="flex items-center gap-2">
-            <span class="text-sm">⚠️</span>
-            <p><strong>Aviso de Segurança:</strong> Você abriu o painel via HTTPS. O navegador impedirá a conexão local com o OBS (IP local) por segurança. Por favor, acesse a versão <strong>HTTP</strong> do site ou configure o OBS com uma conexão criptografada (WSS).</p>
+
+<body x-data="controlPanelApp()" x-init="init()"
+    class="min-h-screen flex flex-col antialiased selection:bg-blue-600/30 selection:text-white">
+
+    <!-- CABEÇALHO PADRÃO SUBTEXTO BNDES -->
+    <header id="appHeader" class="sticky top-0 z-50 flex items-center">
+        <div class="max-w-7xl mx-auto w-full px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <h1 class="text-[20px] font-bold tracking-[-0.04em] text-[var(--studio-text)] leading-none">obs.desk</h1>
+                <span x-show="connected && obsStats" x-cloak
+                    class="hidden md:inline-flex items-center gap-2.5 px-2.5 py-1 rounded bg-[var(--studio-field)] border border-[var(--studio-border)] text-[11px] font-mono text-[var(--studio-muted)]">
+                    <span>CPU <strong class="text-[var(--studio-text)]" x-text="obsStats ? obsStats.cpuUsage.toFixed(1) + '%' : '--'"></strong></span>
+                    <span class="text-[var(--studio-border-strong)]">·</span>
+                    <span>FPS <strong class="text-[var(--studio-text)]" x-text="obsStats ? obsStats.fps.toFixed(0) : '--'"></strong></span>
+                    <span class="text-[var(--studio-border-strong)]">·</span>
+                    <span>DISCO <strong class="text-[var(--studio-text)]" x-text="obsStats ? obsStats.freeDiskSpace.toFixed(0) + 'GB' : '--'"></strong></span>
+                </span>
+            </div>
         </div>
-        <button @click="dismissHttpsWarning()" class="text-amber-400 hover:text-amber-200 font-bold ml-2">Fechar</button>
-    </div>
 
-    <div class="max-w-6xl mx-auto w-full mb-4 mt-2">
-        <h1 class="text-white text-5xl font-['Space_Grotesk'] font-bold tracking-tighter lowercase">obs.desk</h1>
-    </div>
+        <div class="flex items-center gap-2.5 sm:gap-3 text-[11px] font-semibold relative">
+            <!-- Indicador de estado operacional -->
+            <span class="hidden lg:inline-flex items-center gap-2 px-2.5 py-1 rounded-md border"
+                :class="(isStreaming || isRecording) ? 'status-live border-[var(--status-live-border)] bg-[var(--status-live-bg)]' : (connected ? 'status-ok border-[var(--status-ok-border)] bg-[var(--status-ok-bg)]' : 'bg-[var(--studio-field)] border-[var(--studio-border)] text-[var(--studio-muted)]')">
+                <span class="w-2 h-2 rounded-full shrink-0"
+                    :class="(isStreaming || isRecording) ? 'on-air-dot' : (connected ? 'bg-emerald-400' : 'bg-slate-400')"></span>
+                <span x-text="isStreaming ? 'AO VIVO' : (isRecording ? 'GRAVANDO' : (connected ? 'PRONTO' : 'OFFLINE'))">OFFLINE</span>
+            </span>
 
-    <div class="max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 items-start">
-        
-        <!-- COLUNA ESQUERDA -->
-        <div class="col-span-1 md:col-span-8 flex flex-col gap-4 md:gap-6">
-            
-            <!-- BENTO BOX 1: OBS PREVIEW & CONECTIVIDADE & TIMERS -->
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 flex flex-col gap-4 transition-all duration-300 hover:border-zinc-700/80 shadow-xl">
-                <div class="flex justify-between items-center">
-                    <span class="text-xs uppercase tracking-widest text-white font-bold font-['Space_Grotesk']">PRINCIPAL</span>
-                    <!-- OBS Stats Monitor -->
-                    <div x-show="connected && obsStats" class="flex gap-3 text-[9px] text-zinc-500 font-mono">
-                        <span>CPU: <strong class="text-zinc-300" x-text="obsStats.cpuUsage.toFixed(1) + '%'"></strong></span>
-                        <span>FPS: <strong class="text-zinc-300" x-text="obsStats.fps.toFixed(0)"></strong></span>
-                        <span>DISCO: <strong class="text-zinc-300" x-text="obsStats.freeDiskSpace.toFixed(0) + 'GB'"></strong></span>
-                    </div>
-                </div>
-                
-                <div class="flex flex-col md:flex-row gap-6">
-                    <!-- OBS PREVIEW IMAGE -->
-                    <div class="w-full md:w-1/2 flex flex-col gap-2">
-                    <div class="relative aspect-video rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner group flex items-center justify-center">
-                        <img :src="previewImage" x-show="previewImage && connected" alt="OBS Preview" class="w-full h-full object-contain opacity-90 transition-opacity duration-300 group-hover:opacity-100">
-                        <div x-show="!previewImage || !connected" class="text-zinc-600 text-xs tracking-widest font-bold">SEM SINAL</div>
+            <!-- Pílula de Status do OBS + Popover de Conexão -->
+            <div class="relative" @click.outside="obsPopoverOpen = false">
+                <button type="button"
+                    @click="obsPopoverOpen = !obsPopoverOpen"
+                    :aria-expanded="obsPopoverOpen"
+                    aria-controls="obsPopover"
+                    class="status-pill"
+                    :class="connected ? 'status-pill-ok' : (obsDroppedUnexpectedly ? 'status-pill-live' : (isReconnecting ? 'status-pill-warn' : 'status-pill-idle'))"
+                    title="Configurar conexão com o OBS WebSocket">
+                    <span class="w-2 h-2 rounded-full shrink-0"
+                        :class="connected ? 'bg-emerald-400' : (obsDroppedUnexpectedly ? 'bg-red-400 animate-pulse' : (isReconnecting ? 'bg-amber-400 animate-pulse' : 'bg-slate-400'))"></span>
+                    <span class="max-w-[200px] truncate"
+                        x-text="connected ? ('OBS Conectado · ' + connectionModeLabel) : (isReconnecting ? ('Reconectando (' + reconnectAttempts + '/' + maxReconnectAttempts + ')...') : (obsDroppedUnexpectedly ? 'OBS Desconectado · Caiu' : 'OBS Desconectado'))"></span>
+                    <svg class="w-3 h-3 opacity-80 transition-transform" :class="obsPopoverOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
 
-                        <!-- Status Badge -->
-                        <div class="absolute top-3 left-3 bg-zinc-900/80 backdrop-blur border border-zinc-800 px-2 py-1 rounded text-[10px] tracking-wider text-zinc-400 uppercase font-medium flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full" :class="(isStreaming || isRecording) ? 'bg-rose-500 animate-pulse' : (connected ? 'bg-emerald-500' : 'bg-rose-500')"></span>
-                            <span x-text="(isStreaming || isRecording) ? 'AO VIVO' : (connected ? 'Conectado' : 'Desconectado')"></span>
+                <!-- Popover de Conexão OBS -->
+                <div id="obsPopover"
+                    x-show="obsPopoverOpen"
+                    x-cloak
+                    role="dialog"
+                    aria-label="Conexão com OBS WebSocket"
+                    class="obs-popover absolute right-0 top-full mt-2 w-[356px] max-w-[calc(100vw-24px)] p-4 z-[80] flex flex-col gap-3">
+                    <div class="flex items-center justify-between border-b border-[var(--studio-border)] pb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-[var(--bndes-blue)]"></span>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--studio-text)]">Conexão OBS WebSocket</h2>
                         </div>
+                        <button type="button" @click="obsPopoverOpen = false" aria-label="Fechar painel de conexão" class="studio-btn px-2 min-h-[26px]">
+                            ✕
+                        </button>
+                    </div>
 
-                        <!-- Seletor de Qualidade do Preview -->
-                        <div x-show="connected" class="absolute bottom-3 right-3 bg-zinc-900/80 backdrop-blur border border-zinc-800 rounded px-1.5 py-0.5 text-[9px] text-zinc-500 font-medium flex gap-1 items-center transition opacity-60 hover:opacity-100">
-                            <span class="text-[8px] uppercase tracking-wider text-zinc-600 mr-0.5 font-bold font-['Space_Grotesk']">Qualidade:</span>
-                            <button @click="previewQuality = 'leve'" class="hover:text-white transition px-1.5 rounded font-bold" :class="previewQuality === 'leve' ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-500'">Leve</button>
-                            <button @click="previewQuality = 'nitido'" class="hover:text-white transition px-1.5 rounded font-bold" :class="previewQuality === 'nitido' ? 'text-zinc-100 bg-zinc-800' : 'text-zinc-500'">Nítido</button>
+                    <!-- Estado -->
+                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--studio-field)] border border-[var(--studio-border)] text-[11px]">
+                        <span class="text-[var(--studio-muted)]">Estado</span>
+                        <span class="font-bold flex items-center gap-1.5"
+                            :class="connected ? 'status-ok' : (obsDroppedUnexpectedly ? 'status-live' : (isReconnecting ? 'status-warn' : 'text-[var(--studio-muted)]'))">
+                            <span class="w-2 h-2 rounded-full"
+                                :class="connected ? 'bg-emerald-400' : (obsDroppedUnexpectedly ? 'bg-red-400' : (isReconnecting ? 'bg-amber-400' : 'bg-slate-400'))"></span>
+                            <span x-text="connected ? 'CONECTADO' : (isReconnecting ? 'RECONECTANDO (' + reconnectAttempts + '/' + maxReconnectAttempts + ')' : (obsDroppedUnexpectedly ? 'DESCONECTADO (CAIU)' : 'DESCONECTADO'))"></span>
+                        </span>
+                    </div>
+
+                    <!-- Presets rápidos de rede -->
+                    <div class="flex flex-col gap-1">
+                        <span class="text-[11px] font-semibold text-[var(--studio-muted)]">Preset de Conexão</span>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" @click="applyConnectionPreset('local')"
+                                class="studio-btn text-[11px]"
+                                :class="obsProtocol === 'ws://' && (obsIp === '127.0.0.1' || obsIp === 'localhost') ? 'studio-btn-primary' : ''">
+                                Local
+                            </button>
+                            <button type="button" @click="applyConnectionPreset('lan')"
+                                class="studio-btn text-[11px]"
+                                :class="obsProtocol === 'ws://' && obsIp !== '127.0.0.1' && obsIp !== 'localhost' ? 'studio-btn-primary' : ''">
+                                Rede Local
+                            </button>
+                            <button type="button" @click="applyConnectionPreset('tunnel')"
+                                class="studio-btn text-[11px]"
+                                :class="obsProtocol === 'wss://' ? 'studio-btn-primary' : ''">
+                                Túnel wss://
+                            </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- CONTROLES DO OBS & TIMERS -->
-                <div class="w-full md:w-1/2 flex flex-col justify-between gap-4">
-                    
-                    <div class="flex flex-col gap-1.5">
-                        <label class="text-xs uppercase tracking-widest text-zinc-500 font-bold font-['Space_Grotesk'] flex items-center justify-between">
-                            <span>Conexão OBS WebSocket</span>
-                            <span x-show="isReconnecting" class="text-[9px] text-amber-400 animate-pulse font-sans">Tentando reconectar...</span>
+                    <div class="grid grid-cols-[82px_1fr_74px] gap-2">
+                        <label class="flex flex-col gap-1">
+                            <span class="text-[11px] font-semibold text-[var(--studio-muted)]">Proto</span>
+                            <select x-model="obsProtocol" class="studio-select font-mono w-full">
+                                <option value="ws://">ws://</option>
+                                <option value="wss://">wss://</option>
+                            </select>
                         </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input x-model="obsIp" type="text" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition" placeholder="IP (ex: 127.0.0.1)">
-                            <input x-model="obsPort" type="text" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition" placeholder="Porta (ex: 4455)">
-                            <input x-model="obsPassword" type="password" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition" placeholder="Senha do WebSocket">
-                        </div>
-                        <button @click="connectOBS()" class="text-xs font-semibold py-2 mt-1 rounded-lg transition active:scale-95 duration-200"
-                                :class="connected ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700' : (isReconnecting ? 'bg-amber-950 text-amber-300 border border-amber-800 animate-pulse' : 'bg-zinc-100 text-zinc-950 hover:bg-white')"
-                                x-text="connected ? 'DESCONECTAR' : (isReconnecting ? 'RECONECTANDO...' : 'CONECTAR')"></button>
+                        <label class="flex flex-col gap-1">
+                            <span class="text-[11px] font-semibold text-[var(--studio-muted)]">Host / Domínio</span>
+                            <input x-model="obsIp" type="text" class="studio-input font-mono w-full"
+                                :placeholder="obsProtocol === 'wss://' ? 'obs.empresa.com' : '127.0.0.1'">
+                        </label>
+                        <label class="flex flex-col gap-1">
+                            <span class="text-[11px] font-semibold text-[var(--studio-muted)]">Porta</span>
+                            <input x-model="obsPort" type="text" class="studio-input font-mono w-full"
+                                :placeholder="obsProtocol === 'wss://' ? 'opcional' : '4455'">
+                        </label>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="bg-zinc-950/50 border border-zinc-800/60 rounded-xl p-3 flex flex-col">
-                            <span class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold mb-1">Tempo Gravação</span>
-                            <span class="text-lg font-mono font-medium text-zinc-300" x-text="connected ? recordTimecode : '00:00:00'"></span>
-                        </div>
-                        <div class="bg-zinc-950/50 border border-zinc-800/60 rounded-xl p-3 flex flex-col">
-                            <span class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold mb-1">Tempo Transmissão</span>
-                            <span class="text-lg font-mono font-medium text-zinc-300" x-text="connected ? streamTimecode : '00:00:00'"></span>
-                        </div>
+                    <label class="flex flex-col gap-1">
+                        <span class="text-[11px] font-semibold text-[var(--studio-muted)]">Senha do WebSocket</span>
+                        <input x-model="obsPassword" type="password" @keydown.enter="connectOBS()"
+                            class="studio-input w-full" placeholder="Ferramentas › Configurações do WebSocket">
+                    </label>
+
+                    <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded bg-[var(--studio-field)] border border-[var(--studio-border)] cursor-pointer">
+                        <span class="text-[11px] font-semibold text-[var(--studio-text)]">VU-Meter ao vivo (maior tráfego)</span>
+                        <input type="checkbox" x-model="liveVuEnabled" class="accent-blue-600 w-4 h-4 cursor-pointer">
+                    </label>
+
+                    <p x-show="obsConnectionError" x-text="obsConnectionError" x-cloak
+                        class="text-[11px] status-live leading-relaxed bg-[var(--status-live-bg)] border border-[var(--status-live-border)] rounded px-2.5 py-2"></p>
+
+                    <div class="flex gap-2">
+                        <button type="button"
+                            @click="isReconnecting ? cancelReconnect() : connectOBS()"
+                            class="studio-btn flex-1 min-h-[34px]"
+                            :class="connected ? 'studio-btn-live-outline' : (isReconnecting ? '' : 'studio-btn-primary')"
+                            x-text="connected ? 'Desconectar' : (isReconnecting ? 'Cancelar Reconexão' : 'Conectar')"></button>
                     </div>
 
-                    <div class="flex gap-3">
-                        <button @click="toggleStream()" class="flex-1 border py-3 rounded-xl flex items-center justify-center transition active:scale-[0.98] group relative" title="Iniciar Transmissão"
-                                :class="isStreaming ? 'bg-emerald-950/20 border-emerald-700' : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'">
-                            <svg x-show="isStreaming" class="w-4 h-4 transition text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
-                                <rect x="6" y="6" width="12" height="12"/>
-                            </svg>
-                            <svg x-show="!isStreaming" class="w-4 h-4 transition text-zinc-400 group-hover:text-zinc-100" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z"/>
-                            </svg>
-                            <span class="absolute -top-8 bg-zinc-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap">Transmissão</span>
-                        </button>
+                    <p class="text-[11px] text-[var(--studio-muted)] leading-relaxed border-t border-[var(--studio-border)] pt-2.5">
+                        A senha permanece apenas nesta sessão do navegador (<code class="font-mono text-[var(--studio-text)]">sessionStorage</code>) e nunca é incluída ao exportar configurações.
+                    </p>
+                </div>
+            </div>
 
-                        <button @click="toggleRecord()" class="flex-1 border py-3 rounded-xl flex items-center justify-center transition active:scale-[0.98] group relative" title="Iniciar Gravação"
-                                :class="isRecording ? 'bg-rose-950/20 border-rose-700' : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'">
-                            <svg x-show="isRecording" class="w-4 h-4 transition text-rose-500" fill="currentColor" viewBox="0 0 24 24">
-                                <rect x="6" y="6" width="12" height="12"/>
-                            </svg>
-                            <svg x-show="!isRecording" class="w-4 h-4 transition text-rose-500/80 group-hover:text-rose-400" fill="currentColor" viewBox="0 0 24 24">
-                                <circle cx="12" cy="12" r="8"/>
-                            </svg>
-                            <span class="absolute -top-8 bg-zinc-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap">Gravação</span>
-                        </button>
-                    </div>
+            <!-- Toggle Modo Show -->
+            <button type="button"
+                @click="showMode = !showMode"
+                :aria-pressed="showMode"
+                class="studio-btn px-2.5 min-h-[28px]"
+                :class="showMode ? 'studio-btn-primary' : ''"
+                title="Recolher propriedades e ampliar controles ao vivo">
+                <span class="hidden sm:inline" x-text="showMode ? 'Sair Modo Show' : 'Modo Show'">Modo Show</span>
+                <span class="sm:hidden" x-text="showMode ? 'Sair Show' : 'Show'">Show</span>
+            </button>
 
-                    <!-- Audio Controls (Movidos para cá) -->
-                    <div class="flex flex-col gap-3 mt-1 bg-zinc-950/40 p-3 rounded-xl border border-zinc-800/60">
-                        <span class="text-xs uppercase tracking-widest text-zinc-500 font-bold font-['Space_Grotesk']">Controles de Áudio</span>
-                        <div class="flex flex-col gap-2">
-                            <div class="flex justify-between items-center text-xs">
-                                <input type="text" x-model="audioSourceName" class="bg-transparent border-none text-zinc-400 font-medium focus:outline-none w-24" placeholder="Mic/Aux" @blur="fetchAudioStatus()">
-                                <span class="text-zinc-500 font-mono" x-text="Math.round(audioVolume * 100) + '%'"></span>
+            <!-- Botão Atalhos de Teclado -->
+            <button type="button"
+                @click="shortcutsModalOpen = true"
+                aria-label="Atalhos de teclado"
+                title="Atalhos de teclado (?)"
+                class="studio-btn px-2.5 min-h-[28px] font-mono">
+                ?
+            </button>
+        </div>
+        </div>
+    </header>
+
+    <!-- BANNER HTTPS / MIXED CONTENT -->
+    <div x-show="showHttpsWarning" x-cloak
+        class="max-w-7xl mx-auto w-full px-4 md:px-6 pt-4">
+        <div class="bg-[var(--status-warn-bg)] border border-[var(--status-warn-border)] px-3.5 py-2.5 rounded-[6px] text-[var(--status-warn-text)] text-xs flex items-center justify-between gap-3">
+            <p><strong>Aviso de Rede:</strong> Painel aberto via HTTPS. Navegadores bloqueiam conexões locais <strong class="font-mono">ws://</strong> neste modo. Use <strong class="font-mono">wss://</strong> (ex.: Cloudflare Tunnel) ou sirva o painel via HTTP na rede local.</p>
+            <button type="button" @click="dismissHttpsWarning()" class="studio-btn shrink-0 px-2.5 min-h-[26px]">Fechar</button>
+        </div>
+    </div>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="max-w-7xl mx-auto w-full p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start flex-1">
+
+        <!-- COLUNA ESQUERDA -->
+        <div class="col-span-1 flex flex-col gap-4" :class="showMode ? 'lg:col-span-12' : 'lg:col-span-8'">
+
+            <!-- CARD 1: MONITORAMENTO & CONTROLE PRINCIPAL -->
+            <section class="studio-card p-4 md:p-5 flex flex-col gap-4">
+                <div class="flex justify-between items-center border-b border-[var(--studio-border)] pb-2.5">
+                    <span class="text-[11px] uppercase tracking-[0.08em] text-[var(--studio-text)] font-bold">Monitor & Controle Principal</span>
+                    <span class="text-[11px] font-mono text-[var(--studio-muted)]"
+                        x-text="connected && currentScene ? ('Cena: ' + currentScene) : 'Aguardando conexão'"></span>
+                </div>
+
+                <div class="flex flex-col md:flex-row gap-5">
+                    <!-- OBS PREVIEW -->
+                    <div class="w-full md:w-1/2 flex flex-col gap-2">
+                        <div x-ref="previewContainer"
+                            class="preview-stage relative aspect-video rounded-[6px] overflow-hidden border border-[var(--studio-border)] group flex items-center justify-center">
+                            <img :src="previewImage" x-show="previewImage && connected && !previewPaused" alt="OBS Preview"
+                                class="w-full h-full object-contain">
+
+                            <div x-show="!previewImage || !connected || previewPaused" class="flex flex-col items-center gap-2.5 px-4 text-center">
+                                <span class="text-[11px] tracking-widest font-bold text-[var(--studio-muted)]"
+                                    x-text="!connected ? 'SEM SINAL' : (previewPaused ? 'PREVIEW PAUSADO' : 'AGUARDANDO FRAME...')"></span>
+                                <button type="button" x-show="!connected" @click="obsPopoverOpen = true"
+                                    class="studio-btn studio-btn-primary text-[11px]">
+                                    Configurar Conexão OBS
+                                </button>
+                                <button type="button" x-show="connected && previewPaused" x-cloak @click="togglePreviewPause()"
+                                    class="studio-btn studio-btn-primary text-[11px]">
+                                    Retomar Preview
+                                </button>
                             </div>
-                            <div class="flex items-center gap-3">
-                                <button @click="toggleMute()" class="transition" :class="isMuted ? 'text-rose-500' : 'text-zinc-400 hover:text-zinc-200'">
-                                    <svg x-show="isMuted" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2 M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+
+                            <!-- Status Badge no Preview -->
+                            <div class="absolute top-2.5 left-2.5 bg-[#0f0f11]/85 backdrop-blur border border-[var(--studio-border)] px-2 py-1 rounded text-[11px] tracking-wider uppercase font-bold flex items-center gap-1.5"
+                                :class="(isStreaming || isRecording) ? 'status-live' : (connected ? 'status-ok' : 'text-[var(--studio-muted)]')">
+                                <span class="w-2 h-2 rounded-full"
+                                    :class="(isStreaming || isRecording) ? 'on-air-dot' : (connected ? 'bg-emerald-400' : 'bg-red-400')"></span>
+                                <span x-text="isStreaming ? 'AO VIVO' : (isRecording ? 'GRAVANDO' : (connected ? 'CONECTADO' : 'OFFLINE'))"></span>
+                            </div>
+
+                            <!-- Pausar / Retomar Preview -->
+                            <button type="button" x-show="connected" x-cloak @click="togglePreviewPause()"
+                                class="absolute bottom-2.5 left-2.5 bg-[#0f0f11]/85 backdrop-blur border border-[var(--studio-border)] px-2 py-1 rounded text-[11px] font-semibold text-[var(--studio-muted)] hover:text-white transition"
+                                :title="previewPaused ? 'Retomar captura de preview' : 'Pausar preview para economizar banda'">
+                                <span x-text="previewPaused ? '▶ Retomar' : '❚❚ Pausar'"></span>
+                            </button>
+
+                            <!-- Seletor de Qualidade do Preview -->
+                            <div x-show="connected" x-cloak
+                                class="absolute bottom-2.5 right-2.5 bg-[#0f0f11]/85 backdrop-blur border border-[var(--studio-border)] rounded px-1.5 py-1 text-[11px] font-semibold flex gap-1 items-center">
+                                <span class="text-[11px] text-[var(--studio-muted)] mr-1">Qualidade:</span>
+                                <button type="button" @click="previewQuality = 'leve'"
+                                    class="px-2 py-0.5 rounded transition"
+                                    :class="previewQuality === 'leve' ? 'bg-[var(--bndes-blue-strong)] text-white' : 'text-[var(--studio-muted)] hover:text-white'">Leve</button>
+                                <button type="button" @click="previewQuality = 'nitido'"
+                                    class="px-2 py-0.5 rounded transition"
+                                    :class="previewQuality === 'nitido' ? 'bg-[var(--bndes-blue-strong)] text-white' : 'text-[var(--studio-muted)] hover:text-white'">Nítido</button>
+                            </div>
+
+                            <!-- Botão Tela Cheia (HTML corrigido) -->
+                            <button type="button" @click="toggleFullscreen()"
+                                class="absolute top-2.5 right-2.5 bg-[#0f0f11]/85 backdrop-blur border border-[var(--studio-border)] px-2 py-1 rounded text-[11px] text-[var(--studio-muted)] hover:text-white transition flex items-center gap-1"
+                                :aria-label="isFullscreen ? 'Sair da tela cheia' : 'Entrar em tela cheia'"
+                                :title="isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'">
+                                <svg x-show="!isFullscreen" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+                                </svg>
+                                <svg x-show="isFullscreen" x-cloak class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TIMERS, STREAM/RECORD & ÁUDIO -->
+                    <div class="w-full md:w-1/2 flex flex-col justify-between gap-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="studio-subcard p-3 flex flex-col">
+                                <span class="text-[11px] uppercase tracking-wider text-[var(--studio-muted)] font-bold mb-1">Gravação</span>
+                                <span class="text-lg font-mono font-semibold"
+                                    :class="isRecording ? 'status-live' : 'text-[var(--studio-text)]'"
+                                    x-text="connected ? recordTimecode : '00:00:00'"></span>
+                            </div>
+                            <div class="studio-subcard p-3 flex flex-col">
+                                <span class="text-[11px] uppercase tracking-wider text-[var(--studio-muted)] font-bold mb-1">Transmissão</span>
+                                <span class="text-lg font-mono font-semibold"
+                                    :class="isStreaming ? 'status-live' : 'text-[var(--studio-text)]'"
+                                    x-text="connected ? streamTimecode : '00:00:00'"></span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="button" @click="toggleStream()" :disabled="!connected"
+                                aria-label="Iniciar ou encerrar transmissão"
+                                class="studio-btn min-h-[40px] font-bold"
+                                :class="isStreaming ? 'studio-btn-live' : ''">
+                                <span class="w-2 h-2 rounded-full" :class="isStreaming ? 'bg-white animate-pulse' : 'bg-[var(--studio-muted)]'"></span>
+                                <span x-text="isStreaming ? 'ENCERRAR LIVE' : 'INICIAR LIVE'"></span>
+                            </button>
+
+                            <button type="button" @click="toggleRecord()" :disabled="!connected"
+                                aria-label="Iniciar ou parar gravação"
+                                class="studio-btn min-h-[40px] font-bold"
+                                :class="isRecording ? 'studio-btn-live' : ''">
+                                <span class="w-2 h-2 rounded-full" :class="isRecording ? 'bg-white animate-pulse' : 'bg-red-400'"></span>
+                                <span x-text="isRecording ? 'PARAR REC' : 'GRAVAR'"></span>
+                            </button>
+                        </div>
+
+                        <!-- Controles de Áudio & Mini-Mixer -->
+                        <div class="studio-subcard p-3 flex flex-col gap-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] uppercase tracking-wider text-[var(--studio-muted)] font-bold">Áudio</span>
+                                    <span x-show="liveVuEnabled && connected" x-cloak class="text-[11px] font-bold status-ok">VU AO VIVO</span>
+                                </div>
+                                <span class="text-[11px] font-mono text-[var(--studio-text)]"
+                                    x-text="Math.round(audioVolume * 100) + '% (' + volumeDbLabel + ')'"></span>
+                            </div>
+
+                            <select x-model="audioSourceName" @change="fetchAudioStatus()" :disabled="!connected || audioSources.length === 0"
+                                aria-label="Selecionar fonte de áudio"
+                                class="studio-select w-full">
+                                <option x-show="audioSources.length === 0" value="">Nenhuma fonte de áudio</option>
+                                <template x-for="source in audioSources" :key="source">
+                                    <option :value="source" x-text="source"></option>
+                                </template>
+                            </select>
+
+                            <div class="flex items-center gap-2.5">
+                                <button type="button" @click="toggleMute()" :disabled="!connected"
+                                    :aria-label="isMuted ? 'Ativar áudio' : 'Silenciar áudio'"
+                                    :title="isMuted ? 'Ativar áudio' : 'Silenciar áudio'"
+                                    class="studio-btn px-2.5 min-h-[30px]"
+                                    :class="isMuted ? 'studio-btn-live-outline' : ''">
+                                    <svg x-show="isMuted" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2 M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                                     </svg>
                                     <svg x-show="!isMuted" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                                     </svg>
                                 </button>
-                                <input type="range" min="0" max="1" step="0.01" x-model="audioVolume" @input="updateVolume()" class="w-full accent-zinc-200 h-1 bg-zinc-800 rounded-lg cursor-pointer transition">
+
+                                <!-- VU-Meter (real quando liveVuEnabled ativo, ou ganho configurado) -->
+                                <div class="w-16 h-2.5 bg-[var(--studio-field)] border border-[var(--studio-border)] rounded overflow-hidden shrink-0"
+                                    :title="liveVuEnabled ? 'Nível de áudio em tempo real' : 'Indicador visual do ganho configurado'">
+                                    <div :style="{ width: currentVuPercent(audioSourceName, audioVolume, isMuted) + '%', height: '100%', backgroundColor: isMuted ? '#525264' : (currentVuPercent(audioSourceName, audioVolume, isMuted) > 85 ? '#ef4444' : (currentVuPercent(audioSourceName, audioVolume, isMuted) > 65 ? '#fbbf24' : '#34d399')), transition: 'width 0.08s linear' }"></div>
+                                </div>
+
+                                <input type="range" min="0" max="1" step="0.01" x-model="audioVolume"
+                                    @input="updateVolume()" :disabled="!connected"
+                                    aria-label="Controle de volume"
+                                    class="studio-range w-full">
+                            </div>
+
+                            <!-- Mini-Mixer rápido para múltiplos canais -->
+                            <div x-show="audioChannels.length > 1 && !showMode" x-cloak class="flex flex-col gap-1.5 pt-2 border-t border-[var(--studio-border)] max-h-[116px] overflow-y-auto pr-1">
+                                <template x-for="ch in audioChannels" :key="ch.name">
+                                    <div class="flex items-center gap-2 text-[11px]">
+                                        <button type="button" @click="toggleChannelMute(ch)"
+                                            class="studio-btn px-1.5 min-h-[24px] shrink-0"
+                                            :class="ch.muted ? 'studio-btn-live-outline' : ''"
+                                            :aria-label="(ch.muted ? 'Ativar ' : 'Mutar ') + ch.name"
+                                            x-text="ch.muted ? 'MUTE' : 'ON'"></button>
+                                        <button type="button" @click="audioSourceName = ch.name; fetchAudioStatus()"
+                                            class="truncate text-left flex-1 hover:text-white transition"
+                                            :class="audioSourceName === ch.name ? 'text-[var(--studio-blue)] font-bold' : 'text-[var(--studio-muted)]'"
+                                            x-text="ch.name"></button>
+                                        <input type="range" min="0" max="1" step="0.01" :value="ch.volume"
+                                            @input="updateChannelVolume(ch, $event.target.value)"
+                                            :aria-label="'Volume de ' + ch.name"
+                                            class="studio-range w-20 shrink-0">
+                                    </div>
+                                </template>
                             </div>
                         </div>
                     </div>
-
                 </div>
-            </div>
-            </div>
+            </section>
 
-            <!-- BENTO BOX 2: CENA SELECTOR -->
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-5 transition-all duration-300 hover:border-zinc-700/80 shadow-xl" x-show="scenes.length > 0">
+            <!-- CARD 2: CENAS DO OBS -->
+            <section class="studio-card p-4 md:p-5" x-show="scenes.length > 0" x-cloak>
                 <div class="flex flex-col gap-3">
-                    <span class="text-xs uppercase tracking-widest text-white font-bold font-['Space_Grotesk']">Cenas do OBS</span>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                    <div class="flex items-center justify-between border-b border-[var(--studio-border)] pb-2">
+                        <span class="text-[11px] uppercase tracking-[0.08em] text-[var(--studio-text)] font-bold">Cenas do OBS</span>
+                        <span class="text-[11px] text-[var(--studio-muted)] font-mono" x-text="scenes.length + ' cenas'"></span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                         <template x-for="scene in scenes" :key="scene">
-                            <button @click="changeScene(scene)" 
-                                    class="py-2.5 px-3 rounded-xl text-xs tracking-wide transition active:scale-95 duration-150 truncate"
-                                    :class="currentScene === scene ? 'bg-zinc-100 text-zinc-950 border border-transparent font-semibold' : 'bg-zinc-950/40 border border-zinc-800 text-zinc-400 hover:text-zinc-200 font-medium'"
-                                    x-text="scene"></button>
+                            <button type="button" @click="changeScene(scene)"
+                                class="py-2.5 px-3 rounded-[5px] text-xs transition truncate border text-left flex items-center justify-between gap-2"
+                                :class="currentScene === scene ? 'bg-[var(--bndes-blue-strong)] text-white border-[#60a5fa] font-bold' : 'bg-[var(--studio-field)] border-[var(--studio-border)] text-[var(--studio-muted)] hover:text-white hover:border-[var(--studio-border-strong)] font-medium'">
+                                <span class="truncate" x-text="scene"></span>
+                                <span x-show="currentScene === scene" class="w-1.5 h-1.5 rounded-full bg-[var(--bndes-green)] shrink-0"></span>
+                            </button>
                         </template>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- BENTO BOX 3: GESTÃO DE LOWER THIRD -->
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 transition-all duration-300 hover:border-zinc-700/80 shadow-xl">
+            <!-- CARD 3: GESTÃO DE LOWER THIRDS -->
+            <section class="studio-card p-4 md:p-5">
                 <div class="flex flex-col gap-4">
-                    
-                    <div class="flex justify-between items-center pb-2 border-b border-zinc-800/80">
-                        <span class="text-xs uppercase tracking-widest text-white font-bold font-['Space_Grotesk']">GESTAO DE LTs</span>
-                        <div class="flex gap-2">
-                            <label class="cursor-pointer bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 text-[10px] font-medium tracking-wide px-3 py-1 rounded transition flex items-center justify-center">
-                                IMPORTAR
+                    <div class="flex flex-wrap justify-between items-center gap-2 pb-2.5 border-b border-[var(--studio-border)]">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] uppercase tracking-[0.08em] text-[var(--studio-text)] font-bold">Gestão de Lower Thirds (LTs)</span>
+                            <span class="text-[11px] font-mono text-[var(--studio-muted)]" x-text="'(' + speakers.length + ')'"></span>
+                        </div>
+                        <div x-show="!showMode" class="flex gap-2">
+                            <label class="studio-btn cursor-pointer">
+                                IMPORTAR JSON
                                 <input type="file" accept=".json" class="hidden" @change="loadJSON($event)" x-ref="fileInput">
                             </label>
+                            <button type="button" @click="exportJSON()" class="studio-btn">
+                                EXPORTAR CONFIG
+                            </button>
                         </div>
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-[140px] overflow-y-auto pr-1">
-                            <template x-for="(speaker, index) in speakers" :key="index">
-                                <button @click="selectedSpeakerIndex = index; applySelectedSpeaker()" 
-                                        class="py-2 px-3 rounded-lg text-xs transition duration-150 text-left truncate flex items-center justify-between"
-                                        :class="liveSpeakerIndex === index ? 'bg-rose-950/40 border border-rose-800/60 text-rose-400 font-bold shadow-inner' : (selectedSpeakerIndex === index ? 'bg-zinc-800/80 border border-zinc-600 text-zinc-100 font-medium' : 'bg-zinc-950/40 hover:bg-zinc-800/50 border border-zinc-800 hover:border-zinc-700/80 text-zinc-400 hover:text-zinc-200')">
-                                    <span x-text="speaker.name" class="block truncate"></span>
-                                    <span x-show="liveSpeakerIndex === index" class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse flex-shrink-0 ml-2"></span>
-                                </button>
-                            </template>
-                            <div x-show="speakers.length === 0" class="col-span-full py-6 text-center border border-dashed border-zinc-800 rounded-xl">
-                                <p class="text-xs text-zinc-600">Nenhum palestrante importado. Clique em IMPORTAR para enviar seu JSON.</p>
+                    <!-- Faixa NO AR separada -->
+                    <div x-show="gcVisible" x-cloak class="on-air-banner" :class="possiblyOnAir && 'is-possible'">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="on-air-dot"></span>
+                            <div class="min-w-0">
+                                <strong class="block truncate" x-text="(possiblyOnAir ? 'POSSIVELMENTE NO AR: ' : 'NO AR: ') + (onAirName || 'Lower Third')"></strong>
+                                <small class="block truncate" x-text="'Canal: ' + (onAirChannel || liveChannel || 'principal')"></small>
                             </div>
                         </div>
+                        <button type="button" @click="sendGC('HIDE')" :disabled="!connected"
+                            class="studio-btn studio-btn-live min-h-[30px] px-3 shrink-0">
+                            OCULTAR AGORA
+                        </button>
                     </div>
 
-                    <div class="mt-2 bg-zinc-950/60 border border-zinc-800/60 p-3 rounded-xl transition-all duration-300 min-h-[56px] flex flex-col justify-center">
-                        <span class="text-[10px] uppercase tracking-widest text-zinc-600 font-bold mb-1">Preview</span>
-                        <div x-show="name" class="flex flex-col">
-                            <p class="text-xs font-semibold text-zinc-100" x-text="name"></p>
-                            <p class="text-[10px] text-zinc-500" x-text="role"></p>
+                    <!-- Busca rápida na lista -->
+                    <div x-show="speakers.length > 0" class="relative">
+                        <input type="search" x-model="speakerSearch"
+                            aria-label="Buscar palestrante"
+                            placeholder="Filtrar palestrante por nome ou cargo..."
+                            class="studio-input w-full pr-8">
+                        <button type="button" x-show="speakerSearch" @click="speakerSearch = ''"
+                            aria-label="Limpar busca"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--studio-muted)] hover:text-white">✕</button>
+                    </div>
+
+                    <!-- Lista de Palestrantes -->
+                    <div class="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-[168px] overflow-y-auto pr-1">
+                        <template x-for="entry in filteredSpeakers" :key="entry.index">
+                            <button type="button" @click="selectedSpeakerIndex = entry.index; applySelectedSpeaker()"
+                                class="py-2 px-3 rounded-[5px] text-xs transition text-left truncate flex items-center justify-between gap-2 border"
+                                :class="liveSpeakerIndex === entry.index ? 'bg-[var(--status-live-bg)] border-[var(--status-live-border)] text-[var(--status-live-text)] font-bold' : (selectedSpeakerIndex === entry.index ? 'bg-[#2e6be6]/20 border-[#60a5fa]/70 text-white font-semibold' : 'bg-[var(--studio-field)] hover:bg-[#292932] border-[var(--studio-border)] text-[var(--studio-muted)] hover:text-white')">
+                                <span x-text="entry.speaker.name" class="block truncate"></span>
+                                <span x-show="liveSpeakerIndex === entry.index" class="on-air-dot"></span>
+                            </button>
+                        </template>
+
+                        <div x-show="speakers.length === 0"
+                            class="col-span-full py-6 text-center border border-dashed border-[var(--studio-border)] rounded-[6px] flex flex-col items-center gap-2">
+                            <p class="text-xs text-[var(--studio-muted)]">Nenhum palestrante importado. Clique em IMPORTAR JSON ou carregue exemplos.</p>
+                            <button type="button" @click="loadDemoSpeakers()" class="studio-btn">Carregar Exemplo</button>
                         </div>
-                        <div x-show="!name" class="text-[10px] text-zinc-600 italic">
-                            Nenhum palestrante selecionado
+
+                        <div x-show="speakers.length > 0 && filteredSpeakers.length === 0"
+                            class="col-span-full py-4 text-center text-xs text-[var(--studio-muted)]">
+                            Nenhum palestrante encontrado para "<span x-text="speakerSearch"></span>".
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label class="flex flex-col gap-1">
-                            <span class="text-[10px] uppercase tracking-widest text-zinc-600 font-bold">Canal do Overlay</span>
-                            <input x-model="liveChannel" maxlength="40" type="text" class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-zinc-700 transition font-mono" placeholder="principal">
+                    <!-- Preview do próximo + Canal -->
+                    <div x-show="!showMode" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="studio-subcard p-3 flex flex-col justify-center min-h-[60px]">
+                            <span class="text-[11px] uppercase tracking-wider text-[var(--studio-muted)] font-bold mb-1">Selecionado / Próximo</span>
+                            <div x-show="name" class="flex flex-col">
+                                <p class="text-xs font-semibold text-[var(--studio-text)] truncate" x-text="name"></p>
+                                <p class="text-[11px] text-[var(--studio-muted)] truncate" x-text="role || 'Sem cargo'"></p>
+                            </div>
+                            <div x-show="!name" class="text-[11px] text-[var(--studio-muted)] italic">
+                                Nenhum palestrante selecionado
+                            </div>
+                        </div>
+
+                        <label class="studio-subcard p-3 flex flex-col gap-1 justify-center">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] uppercase tracking-wider text-[var(--studio-muted)] font-bold">Canal do Overlay</span>
+                                <span x-show="gcVisible" x-cloak class="text-[11px] font-bold status-live" title="Oculte a tarja no ar antes de trocar o canal">
+                                    Travado no ar
+                                </span>
+                            </div>
+                            <input x-model="liveChannel" maxlength="40" type="text"
+                                :readonly="gcVisible"
+                                :disabled="gcVisible"
+                                class="studio-input font-mono w-full"
+                                :class="gcVisible && 'border-[var(--status-live-border)]'"
+                                placeholder="principal">
                         </label>
-                        <div class="flex items-end">
-                            <p class="text-[10px] text-zinc-600 leading-relaxed">Use o mesmo canal presente na URL da fonte do OBS. Se não houver canal na URL, use <strong>principal</strong>.</p>
-                        </div>
                     </div>
-                    
-                    <div class="grid grid-cols-2 gap-3 mt-2">
-                        <button @click="sendGC('SHOW')" :disabled="!connected || !name" class="bg-emerald-200 hover:bg-emerald-100 text-emerald-950 font-semibold text-xs tracking-wider py-4 rounded-xl shadow-lg active:scale-95 transition-all duration-200 flex flex-col items-center justify-center gap-1 disabled:opacity-50">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
-                            </svg>
-                            ENVIAR LT
+
+                    <!-- Botões Principais de Ação LT -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" @click="sendGC('SHOW')" :disabled="!connected || !name"
+                            class="studio-btn studio-btn-program px-4"
+                            :class="showMode && 'min-h-[48px] text-[13px]'">
+                            <span class="truncate" x-text="name ? ('ENVIAR LT: ' + name) : 'ENVIAR LT'"></span>
                         </button>
 
-                        <button @click="sendGC('HIDE')" :disabled="!connected || liveSpeakerIndex === null" class="bg-rose-200 hover:bg-rose-100 text-rose-950 font-semibold text-xs tracking-wider py-4 rounded-xl shadow-lg active:scale-95 transition-all duration-200 flex flex-col items-center justify-center gap-1 disabled:opacity-50">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
-                            </svg>
+                        <button type="button" @click="sendGC('HIDE')" :disabled="!connected || !gcVisible"
+                            class="studio-btn px-4 min-h-[40px]"
+                            :class="[gcVisible ? 'studio-btn-live' : '', showMode ? 'min-h-[48px] text-[13px]' : '']">
                             PARAR LT
                         </button>
                     </div>
-
                 </div>
-            </div>
-
+            </section>
         </div>
 
-        <!-- COLUNA DIREITA -->
-        <div class="col-span-1 md:col-span-4 flex flex-col gap-6">
-            
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 transition-all duration-300 hover:border-zinc-700/80 shadow-xl h-full flex flex-col max-h-[800px]">
-                <span class="text-xs uppercase tracking-widest text-white font-bold mb-4 font-['Space_Grotesk']">Fontes da Cena Atual</span>
-                
+        <!-- COLUNA DIREITA: FONTES DA CENA ATUAL -->
+        <aside x-show="!showMode" x-cloak class="col-span-1 lg:col-span-4 flex flex-col gap-4">
+            <section class="studio-card p-4 md:p-5 flex flex-col max-h-[780px]">
+                <div class="flex items-center justify-between border-b border-[var(--studio-border)] pb-2.5 mb-3">
+                    <span class="text-[11px] uppercase tracking-[0.08em] text-[var(--studio-text)] font-bold">Fontes da Cena Atual</span>
+                    <span class="text-[11px] font-mono text-[var(--studio-muted)]" x-text="currentSceneItems.length + ' itens'"></span>
+                </div>
+
                 <div class="flex-1 overflow-y-auto pr-1 flex flex-col gap-2">
                     <template x-for="item in currentSceneItems" :key="item.sceneItemId">
-                        <div class="flex items-center justify-between p-3 rounded-xl border transition-all"
-                             :class="item.sceneItemEnabled ? 'bg-zinc-800/80 border-zinc-700' : 'bg-zinc-950/40 border-zinc-800/60'">
-                            <span class="text-xs font-medium truncate pr-2" :class="item.sceneItemEnabled ? 'text-zinc-200' : 'text-zinc-500'" x-text="item.sourceName"></span>
-                            <button @click="toggleSceneItem(item)" 
-                                    class="p-1.5 rounded-lg transition"
-                                    :class="item.sceneItemEnabled ? 'bg-zinc-700 text-zinc-200 hover:bg-zinc-600' : 'bg-zinc-900 text-zinc-600 hover:text-zinc-400'">
+                        <div class="flex items-center justify-between p-2.5 rounded-[5px] border transition-colors"
+                            :class="item.sceneItemEnabled ? 'bg-[#2e6be6]/15 border-[#60a5fa]/60' : 'bg-[var(--studio-panel)] border-[var(--studio-border)]'">
+                            <span class="text-xs font-medium truncate pr-2"
+                                :class="item.sceneItemEnabled ? 'text-[var(--studio-text)]' : 'text-[var(--studio-muted)]'"
+                                x-text="item.sourceName"></span>
+                            <button type="button" @click="toggleSceneItem(item)"
+                                :aria-label="(item.sceneItemEnabled ? 'Ocultar fonte ' : 'Exibir fonte ') + item.sourceName"
+                                :title="item.sceneItemEnabled ? 'Visível (clique para ocultar)' : 'Oculta (clique para exibir)'"
+                                class="studio-btn px-2 min-h-[28px]"
+                                :class="item.sceneItemEnabled ? 'studio-btn-primary' : ''">
                                 <svg x-show="item.sceneItemEnabled" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                 </svg>
-                                <svg x-show="!item.sceneItemEnabled" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                                <svg x-show="!item.sceneItemEnabled" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                 </svg>
                             </button>
                         </div>
                     </template>
-                    <div x-show="currentSceneItems.length === 0" class="py-6 text-center text-xs text-zinc-600 italic">
-                        Nenhuma fonte encontrada.
+                    <div x-show="currentSceneItems.length === 0" class="py-8 text-center text-xs text-[var(--studio-muted)] italic">
+                        <span x-text="connected ? 'Nenhuma fonte nesta cena.' : 'Conecte ao OBS para listar as fontes.'"></span>
                     </div>
                 </div>
+            </section>
+        </aside>
+    </main>
+
+    <!-- MODAL DE ATALHOS DE TECLADO -->
+    <div x-show="shortcutsModalOpen" x-cloak
+        @keydown.escape.window="if (!recordingHotkeyAction) shortcutsModalOpen = false"
+        class="fixed inset-0 z-[90] bg-black/70 flex items-center justify-center p-4"
+        role="dialog" aria-modal="true" aria-label="Atalhos de teclado">
+        <div @click.outside="if (!recordingHotkeyAction) shortcutsModalOpen = false"
+            class="studio-modal w-full max-w-md p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between border-b border-[var(--studio-border)] pb-2.5">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--studio-text)]">Atalhos de Teclado</h2>
+                <button type="button" @click="shortcutsModalOpen = false; recordingHotkeyAction = null"
+                    aria-label="Fechar atalhos" class="studio-btn px-2 min-h-[26px]">✕</button>
             </div>
 
-            <!-- BENTO BOX 5: ATALHOS DE TECLADO -->
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 transition-all duration-300 hover:border-zinc-700/80 shadow-xl flex flex-col mt-4">
-                <span class="text-xs uppercase tracking-widest text-white font-bold mb-3 font-['Space_Grotesk']">Atalhos de Teclado</span>
-                <p class="text-[10px] text-zinc-500 mb-4 font-medium">Clique no atalho para redefinir. Pressione qualquer tecla física enquanto estiver piscando.</p>
-                <div class="flex flex-col gap-2">
-                    <template x-for="(key, action) in hotkeys" :key="action">
-                        <div class="flex items-center justify-between py-1.5 border-b border-zinc-800/40">
-                            <span class="text-xs text-zinc-400 font-medium" x-text="getHotkeyLabel(action)"></span>
-                            <button @click="recordHotkey(action)" 
-                                    class="text-[10px] font-mono font-bold px-2 py-1 rounded border transition"
-                                    :class="recordingHotkeyAction === action ? 'bg-amber-950/40 border-amber-500 text-amber-400 animate-pulse' : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700'"
-                                    x-text="recordingHotkeyAction === action ? 'Pressione...' : formatKeyLabel(key)"></button>
+            <p class="text-[11px] text-[var(--studio-muted)]">
+                Atalhos são ignorados automaticamente quando o cursor está em campos de texto ou quando <code class="font-mono text-[var(--studio-text)]">Ctrl / Cmd / Alt</code> está pressionado.
+            </p>
+
+            <div class="flex flex-col gap-2">
+                <template x-for="action in Object.keys(hotkeys)" :key="action">
+                    <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-[5px] bg-[var(--studio-field)] border border-[var(--studio-border)]">
+                        <span class="text-xs font-medium text-[var(--studio-text)]" x-text="getHotkeyLabel(action)"></span>
+                        <div class="flex items-center gap-2">
+                            <kbd class="studio-kbd" x-text="recordingHotkeyAction === action ? 'Pressione...' : formatKeyLabel(hotkeys[action])"></kbd>
+                            <button type="button" @click="recordHotkey(action)"
+                                class="studio-btn px-2.5 min-h-[26px]"
+                                :class="recordingHotkeyAction === action && 'studio-btn-primary'">
+                                <span x-text="recordingHotkeyAction === action ? 'Aguardando' : 'Alterar'"></span>
+                            </button>
                         </div>
-                    </template>
-                </div>
+                    </div>
+                </template>
             </div>
 
+            <div class="flex justify-between items-center border-t border-[var(--studio-border)] pt-3">
+                <button type="button" @click="resetHotkeys()" class="studio-btn">Restaurar Padrão</button>
+                <button type="button" @click="shortcutsModalOpen = false; recordingHotkeyAction = null" class="studio-btn studio-btn-primary">Concluir</button>
+            </div>
         </div>
-
     </div>
 
-    <!-- TOAST CONTAINER -->
-    <div class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+    <!-- TOAST CONTAINER (CANTO SUPERIOR DIREITO) -->
+    <div class="fixed top-[72px] right-4 z-[95] flex flex-col gap-2 pointer-events-none max-w-sm">
         <template x-for="toast in toasts" :key="toast.id">
-            <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl border text-xs shadow-2xl transition duration-300 ease-out transform bg-zinc-900 border-zinc-800 text-white"
-                 :class="{'border-emerald-800/80 text-emerald-300': toast.type === 'success', 'border-rose-800/80 text-rose-300': toast.type === 'error', 'border-amber-800/80 text-amber-300': toast.type === 'warning'}">
-                <span class="font-bold" x-text="toast.type === 'success' ? '✓' : (toast.type === 'error' ? '✕' : 'ℹ️')"></span> 
+            <div class="toast-base flex items-center gap-2.5 px-3.5 py-2.5 border text-xs font-medium shadow-lg"
+                :class="{
+                    'toast-success': toast.type === 'success',
+                    'toast-error': toast.type === 'error',
+                    'toast-warn': toast.type === 'warning'
+                }">
+                <span class="font-bold"
+                    x-text="toast.type === 'success' ? '✓' : (toast.type === 'error' ? '✕' : '!')"></span>
                 <span x-text="toast.message"></span>
             </div>
         </template>
     </div>
 
     <script>
+        const DEFAULT_HOTKEYS = {
+            sendLT: 'Enter',
+            hideLT: 'Escape',
+            toggleMute: 'KeyM',
+            toggleStream: 'KeyS',
+            toggleRecord: 'KeyR'
+        };
+
         document.addEventListener('alpine:init', () => {
             Alpine.data('controlPanelApp', () => ({
                 obs: new OBSWebSocket(),
+                listenersRegistered: false,
                 connected: false,
+                obsProtocol: 'ws://',
                 obsIp: '127.0.0.1',
                 obsPort: '4455',
                 obsPassword: '',
+                obsPopoverOpen: false,
+                obsConnectionError: '',
+                obsDroppedUnexpectedly: false,
                 showHttpsWarning: false,
+
                 shouldReconnect: false,
                 reconnectInterval: null,
                 isReconnecting: false,
-                
+                reconnectAttempts: 0,
+                maxReconnectAttempts: 3,
+
                 // Dados Cenas & Monitor
+                showMode: false,
                 scenes: [],
                 currentScene: '',
                 currentSceneItems: [],
                 previewImage: null,
                 previewInterval: null,
                 previewQuality: 'leve',
+                previewPaused: false,
                 previewBusy: false,
-                
+
                 obsStats: null,
                 statsInterval: null,
 
-                hotkeys: {
-                    sendLT: 'Enter',
-                    hideLT: 'Escape',
-                    toggleMute: 'KeyM',
-                    toggleStream: 'KeyS',
-                    toggleRecord: 'KeyR'
-                },
+                hotkeys: { ...DEFAULT_HOTKEYS },
                 recordingHotkeyAction: null,
-                
+                shortcutsModalOpen: false,
+
                 // Gravação e Stream
                 isStreaming: false,
                 isRecording: false,
                 streamTimecode: '00:00:00',
                 recordTimecode: '00:00:00',
-                
+
                 // GC / Lower Third
                 speakers: [],
+                speakerSearch: '',
                 selectedSpeakerIndex: null,
                 liveSpeakerIndex: null,
+                onAirName: '',
+                onAirChannel: '',
+                possiblyOnAir: false,
                 name: '',
                 role: '',
                 projectSettings: null,
                 liveChannel: 'principal',
-                gcVisible: false, // Controla o overlay do preview
-                
+                gcVisible: false,
+                isFullscreen: false,
+
                 // Audio
                 audioSourceName: 'Mic/Aux',
                 audioVolume: 0.82,
                 isMuted: false,
-                
+                audioSources: [],
+                audioChannels: [],
+                liveVuEnabled: false,
+                vuLevels: {},
+
                 toasts: [],
-                
+
+                get connectionModeLabel() {
+                    const host = String(this.obsIp || '').trim();
+                    if (this.obsProtocol === 'wss://' || host.startsWith('wss://')) return 'wss://';
+                    if (host === '127.0.0.1' || host === 'localhost') return 'Local';
+                    return host || 'Rede';
+                },
+
+                get volumeDbLabel() {
+                    const vol = parseFloat(this.audioVolume);
+                    if (!vol || vol <= 0.001) return '-∞ dB';
+                    const db = 20 * Math.log10(vol);
+                    return db.toFixed(1) + ' dB';
+                },
+
+                get filteredSpeakers() {
+                    const q = String(this.speakerSearch || '').trim().toLowerCase();
+                    return this.speakers
+                        .map((speaker, index) => ({ speaker, index }))
+                        .filter(({ speaker }) => {
+                            if (!q) return true;
+                            const name = String(speaker.name || '').toLowerCase();
+                            const role = String(speaker.role || '').toLowerCase();
+                            return name.includes(q) || role.includes(q);
+                        });
+                },
+
                 init() {
-                    // Detecta protocolo HTTPS
                     this.showHttpsWarning = window.location.protocol === 'https:' && localStorage.getItem('obs_https_warning_dismissed') !== '1';
-                    
-                    // Carrega do localStorage se houver
+
+                    // Segurança: remove senha legada caso exista no localStorage
+                    try {
+                        localStorage.removeItem('obs_password');
+                    } catch (e) { }
+
+                    if (localStorage.getItem('obs_protocol')) this.obsProtocol = localStorage.getItem('obs_protocol');
                     if (localStorage.getItem('obs_ip')) this.obsIp = localStorage.getItem('obs_ip');
                     if (localStorage.getItem('obs_port')) this.obsPort = localStorage.getItem('obs_port');
-                    if (localStorage.getItem('obs_password')) this.obsPassword = localStorage.getItem('obs_password');
                     if (localStorage.getItem('obs_audio_source')) this.audioSourceName = localStorage.getItem('obs_audio_source');
                     if (localStorage.getItem('lt_obs_channel')) this.liveChannel = localStorage.getItem('lt_obs_channel');
+
+                    try {
+                        const sessionPass = sessionStorage.getItem('obs_password');
+                        if (sessionPass) this.obsPassword = sessionPass;
+                    } catch (e) { }
+
                     if (localStorage.getItem('obs_preview_quality')) {
                         const savedQuality = localStorage.getItem('obs_preview_quality');
-                        this.previewQuality = savedQuality === 'alta' || savedQuality === 'media' || savedQuality === 'nitido' ? 'nitido' : 'leve';
+                        this.previewQuality = (savedQuality === 'alta' || savedQuality === 'media' || savedQuality === 'nitido') ? 'nitido' : 'leve';
                     }
-                    
+                    this.liveVuEnabled = localStorage.getItem('obs_live_vu') === '1';
+                    this.$watch('liveVuEnabled', val => {
+                        localStorage.setItem('obs_live_vu', val ? '1' : '0');
+                        if (!val) this.vuLevels = {};
+                    });
+
                     if (localStorage.getItem('obs_speakers')) {
                         try {
-                            this.speakers = JSON.parse(localStorage.getItem('obs_speakers'));
-                        } catch(e) {}
+                            const parsed = JSON.parse(localStorage.getItem('obs_speakers'));
+                            if (Array.isArray(parsed)) this.speakers = this.sanitizeSpeakers(parsed);
+                        } catch (e) { }
                     }
-                    
+
                     if (localStorage.getItem('obs_hotkeys')) {
                         try {
-                            this.hotkeys = JSON.parse(localStorage.getItem('obs_hotkeys'));
-                        } catch(e) {}
+                            const parsed = JSON.parse(localStorage.getItem('obs_hotkeys'));
+                            if (parsed && typeof parsed === 'object') {
+                                this.hotkeys = { ...DEFAULT_HOTKEYS, ...parsed };
+                            }
+                        } catch (e) { }
                     }
-                    
-                    // Salva automaticamente configurações ao mudar
-                    this.$watch('audioSourceName', val => localStorage.setItem('obs_audio_source', val));
+
+                    // Restaura estado NO AR caso a aba tenha sido recarregada
+                    try {
+                        const savedOnAir = sessionStorage.getItem('obs_desk_on_air');
+                        if (savedOnAir) {
+                            const state = JSON.parse(savedOnAir);
+                            if (state && state.gcVisible) {
+                                this.gcVisible = true;
+                                this.onAirName = String(state.onAirName || '');
+                                this.onAirChannel = String(state.onAirChannel || 'principal');
+                                this.liveSpeakerIndex = state.liveSpeakerIndex ?? null;
+                                this.possiblyOnAir = true;
+                            }
+                        }
+                    } catch (e) { }
+
+                    this.$watch('audioSourceName', val => localStorage.setItem('obs_audio_source', val || ''));
                     this.$watch('liveChannel', val => localStorage.setItem('lt_obs_channel', String(val || 'principal').trim().slice(0, 40) || 'principal'));
                     this.$watch('previewQuality', val => {
                         localStorage.setItem('obs_preview_quality', val);
                         this.restartPreviewLoop();
                     });
 
-                    // Registrar escuta global de atalhos
                     window.addEventListener('keydown', (e) => this.handleGlobalKeyDown(e));
+                    document.addEventListener('fullscreenchange', () => {
+                        this.isFullscreen = Boolean(document.fullscreenElement);
+                    });
+
+                    this.registerOBSListeners();
                 },
 
-                dismissHttpsWarning() {
-                    this.showHttpsWarning = false;
-                    try {
-                        localStorage.setItem('obs_https_warning_dismissed', '1');
-                    } catch (error) {}
-                },
-                
-                async connectOBS() {
-                    if (this.connected) {
-                        this.shouldReconnect = false;
-                        if (this.reconnectInterval) {
-                            clearInterval(this.reconnectInterval);
-                            this.reconnectInterval = null;
-                        }
-                        if (this.statsInterval) {
-                            clearInterval(this.statsInterval);
-                            this.statsInterval = null;
-                        }
-                        this.isReconnecting = false;
-                        this.obsStats = null;
-                        await this.obs.disconnect();
-                        this.connected = false;
-                        if (this.previewInterval) clearInterval(this.previewInterval);
-                        this.previewImage = null;
-                        this.showToast('Desconectado do OBS', 'info');
-                        return;
-                    }
+                registerOBSListeners() {
+                    if (this.listenersRegistered) return;
+                    this.listenersRegistered = true;
 
-                    try {
-                        this.shouldReconnect = true;
-                        
-                        // Decide o protocolo correto
-                        let protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-                        let connectionUrl = this.obsIp.includes('://') ? this.obsIp : `${protocol}${this.obsIp}:${this.obsPort}`;
-                        
-                        await this.obs.connect(connectionUrl, this.obsPassword);
-                        this.connected = true;
-                        this.isReconnecting = false;
-                        if (this.reconnectInterval) {
-                            clearInterval(this.reconnectInterval);
-                            this.reconnectInterval = null;
-                        }
-                        this.showToast('Conectado ao OBS com sucesso!', 'success');
-                        
-                        // Salva dados no localStorage
-                        localStorage.setItem('obs_ip', this.obsIp);
-                        localStorage.setItem('obs_port', this.obsPort);
-                        localStorage.setItem('obs_password', this.obsPassword);
-                        
-                        this.onConnectSuccess();
-                    } catch (error) {
-                        this.connected = false;
-                        this.showToast('Falha na conexão com OBS', 'error');
-                        if (this.shouldReconnect) {
-                            this.startAutoReconnect();
-                        }
-                    }
-                },
-                
-                async onConnectSuccess() {
-                    try {
-                        const { scenes, currentProgramSceneName } = await this.obs.call('GetSceneList');
-                        this.scenes = scenes.map(s => s.sceneName).reverse();
-                        this.currentScene = currentProgramSceneName;
-                        this.fetchSceneItems(this.currentScene);
-                    } catch(e) {}
-                    
+                    const reloadScenes = async () => {
+                        if (!this.connected) return;
+                        try {
+                            const { scenes } = await this.obs.call('GetSceneList');
+                            this.scenes = scenes.map(s => s.sceneName).reverse();
+                        } catch (e) { }
+                    };
+
                     this.obs.on('CurrentProgramSceneChanged', (data) => {
                         this.currentScene = data.sceneName;
                         this.fetchSceneItems(data.sceneName);
                     });
 
-                    // Sincronizar alterações de criação/remoção/renomeação de cenas
-                    const reloadScenes = async () => {
-                        try {
-                            const { scenes } = await this.obs.call('GetSceneList');
-                            this.scenes = scenes.map(s => s.sceneName).reverse();
-                        } catch(e) {}
-                    };
                     this.obs.on('SceneCreated', reloadScenes);
                     this.obs.on('SceneRemoved', reloadScenes);
                     this.obs.on('SceneNameChanged', reloadScenes);
@@ -489,97 +1260,277 @@
                         if (data.sceneName === this.currentScene) {
                             this.currentSceneItems = this.currentSceneItems.map(i => {
                                 if (i.sceneItemId == data.sceneItemId) {
-                                    i.sceneItemEnabled = data.sceneItemEnabled;
+                                    return { ...i, sceneItemEnabled: data.sceneItemEnabled };
                                 }
                                 return i;
                             });
                         }
                     });
-                    
-                    // Sincronizar alterações manuais de Áudio direto do OBS Studio
+
                     this.obs.on('InputMuteStateChanged', (data) => {
                         if (data.inputName === this.audioSourceName) {
                             this.isMuted = data.inputMuted;
                         }
+                        this.audioChannels = this.audioChannels.map(ch =>
+                            ch.name === data.inputName ? { ...ch, muted: data.inputMuted } : ch
+                        );
                     });
+
                     this.obs.on('InputVolumeChanged', (data) => {
                         if (data.inputName === this.audioSourceName) {
                             this.audioVolume = data.inputVolumeMul;
                         }
+                        this.audioChannels = this.audioChannels.map(ch =>
+                            ch.name === data.inputName ? { ...ch, volume: data.inputVolumeMul } : ch
+                        );
                     });
-                    
+
+                    this.obs.on('InputVolumeMeters', (data) => {
+                        if (!this.liveVuEnabled || !data || !Array.isArray(data.inputs)) return;
+                        const next = { ...this.vuLevels };
+                        for (const inp of data.inputs) {
+                            const levels = inp.inputLevelsMul;
+                            if (Array.isArray(levels) && levels.length > 0) {
+                                // Pega o pico entre os canais L/R (índice 1 = peak em obs-websocket v5)
+                                const peak = Math.max(...levels.map(ch => Array.isArray(ch) ? (ch[1] ?? ch[0] ?? 0) : 0));
+                                const db = peak > 0.0001 ? 20 * Math.log10(peak) : -60;
+                                const pct = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+                                next[inp.inputName] = Math.round(pct);
+                            }
+                        }
+                        this.vuLevels = next;
+                    });
+
+                    this.obs.on('StreamStateChanged', (data) => {
+                        this.isStreaming = data.outputActive;
+                        if (!data.outputActive) this.streamTimecode = '00:00:00';
+                    });
+
+                    this.obs.on('RecordStateChanged', (data) => {
+                        this.isRecording = data.outputActive;
+                        if (!data.outputActive) this.recordTimecode = '00:00:00';
+                    });
+
                     this.obs.on('ConnectionClosed', () => {
-                        this.connected = false;
-                        if (this.previewInterval) clearInterval(this.previewInterval);
-                        if (this.statsInterval) clearInterval(this.statsInterval);
-                        this.previewImage = null;
-                        this.obsStats = null;
-                        this.statsInterval = null;
-                        if (this.shouldReconnect) {
+                        const wasUnexpected = this.shouldReconnect;
+                        this.resetConnectionState();
+                        if (wasUnexpected) {
+                            this.obsDroppedUnexpectedly = true;
                             this.startAutoReconnect();
                         } else {
                             this.showToast('Conexão encerrada com OBS', 'info');
                         }
                     });
-                    
+                },
+
+                resetConnectionState() {
+                    this.connected = false;
+                    if (this.previewInterval) {
+                        clearInterval(this.previewInterval);
+                        this.previewInterval = null;
+                    }
+                    if (this.statsInterval) {
+                        clearInterval(this.statsInterval);
+                        this.statsInterval = null;
+                    }
+                    this.previewImage = null;
+                    this.obsStats = null;
+                    this.scenes = [];
+                    this.currentScene = '';
+                    this.currentSceneItems = [];
+                    this.audioChannels = [];
+                    this.vuLevels = {};
+                    this.isStreaming = false;
+                    this.isRecording = false;
+                    this.streamTimecode = '00:00:00';
+                    this.recordTimecode = '00:00:00';
+                },
+
+                applyConnectionPreset(mode) {
+                    this.obsConnectionError = '';
+                    if (mode === 'local') {
+                        this.obsProtocol = 'ws://';
+                        this.obsIp = '127.0.0.1';
+                        this.obsPort = '4455';
+                    } else if (mode === 'lan') {
+                        this.obsProtocol = 'ws://';
+                        if (this.obsIp === '127.0.0.1' || this.obsIp === 'localhost' || !this.obsIp) {
+                            this.obsIp = '192.168.0.10';
+                        }
+                        if (!this.obsPort) this.obsPort = '4455';
+                    } else if (mode === 'tunnel') {
+                        this.obsProtocol = 'wss://';
+                        if (this.obsIp === '127.0.0.1' || this.obsIp === 'localhost') {
+                            this.obsIp = '';
+                        }
+                        this.obsPort = '';
+                    }
+                },
+
+                dismissHttpsWarning() {
+                    this.showHttpsWarning = false;
+                    try {
+                        localStorage.setItem('obs_https_warning_dismissed', '1');
+                    } catch (error) { }
+                },
+
+                describeConnectionError(error) {
+                    const msg = String(error?.message || error || '').toLowerCase();
+                    const code = error?.code;
+
+                    if (window.location.protocol === 'https:' && this.obsProtocol === 'ws://') {
+                        return 'Bloqueado pelo navegador (Mixed Content): páginas HTTPS não conectam em ws://. Use wss:// ou abra em HTTP local.';
+                    }
+                    if (code === 4009 || msg.includes('authentication') || msg.includes('password') || msg.includes('auth')) {
+                        return 'Senha do OBS WebSocket incorreta.';
+                    }
+                    if (msg.includes('securityerror') || msg.includes('insecure')) {
+                        return 'Conexão bloqueada pela política de segurança do navegador.';
+                    }
+                    return 'Não foi possível conectar ao OBS. Verifique se o OBS está aberto, o WebSocket ativo e o endereço/porta corretos.';
+                },
+
+                async connectOBS() {
+                    this.obsConnectionError = '';
+
+                    if (this.connected) {
+                        this.shouldReconnect = false;
+                        this.cancelReconnect(true);
+                        this.obsDroppedUnexpectedly = false;
+                        await this.obs.disconnect();
+                        this.resetConnectionState();
+                        this.showToast('Desconectado do OBS', 'info');
+                        return;
+                    }
+
+                    const host = String(this.obsIp || '').trim();
+                    if (!host) {
+                        this.obsConnectionError = 'Informe o endereço ou domínio do OBS.';
+                        return;
+                    }
+
+                    try {
+                        this.shouldReconnect = true;
+                        this.obsDroppedUnexpectedly = false;
+                        const connectionUrl = this.getOBSConnectionUrl();
+                        const connectOpts = this.liveVuEnabled ? { eventSubscriptions: 2047 | 65536 } : undefined;
+
+                        await this.obs.connect(connectionUrl, this.obsPassword, connectOpts);
+                        this.connected = true;
+                        this.cancelReconnect(true);
+                        this.obsPopoverOpen = false;
+                        this.showToast('Conectado ao OBS com sucesso!', 'success');
+
+                        localStorage.setItem('obs_protocol', this.obsProtocol);
+                        localStorage.setItem('obs_ip', this.obsIp);
+                        localStorage.setItem('obs_port', this.obsPort);
+                        try {
+                            sessionStorage.setItem('obs_password', this.obsPassword);
+                        } catch (e) { }
+
+                        await this.onConnectSuccess();
+                    } catch (error) {
+                        this.connected = false;
+                        this.obsConnectionError = this.describeConnectionError(error);
+                        this.showToast('Falha na conexão com OBS', 'error');
+
+                        // Não reconecta em erro de autenticação
+                        if (error?.code === 4009) {
+                            this.shouldReconnect = false;
+                        } else if (this.shouldReconnect) {
+                            this.startAutoReconnect();
+                        }
+                    }
+                },
+
+                async onConnectSuccess() {
+                    try {
+                        const { scenes, currentProgramSceneName } = await this.obs.call('GetSceneList');
+                        this.scenes = scenes.map(s => s.sceneName).reverse();
+                        this.currentScene = currentProgramSceneName;
+                        await this.fetchSceneItems(this.currentScene);
+                    } catch (e) { }
+
                     try {
                         const streamStatus = await this.obs.call('GetStreamStatus');
                         this.isStreaming = streamStatus.outputActive;
                         const recordStatus = await this.obs.call('GetRecordStatus');
                         this.isRecording = recordStatus.outputActive;
-                    } catch(e) {}
-                    
-                    this.obs.on('StreamStateChanged', (data) => {
-                        this.isStreaming = data.outputActive;
-                        if(!data.outputActive) this.streamTimecode = '00:00:00';
-                    });
-                    this.obs.on('RecordStateChanged', (data) => {
-                        this.isRecording = data.outputActive;
-                        if(!data.outputActive) this.recordTimecode = '00:00:00';
-                    });
-                    
+                    } catch (e) { }
+
                     this.restartPreviewLoop();
-                    
-                    // Monitor de performance
+
                     if (this.statsInterval) clearInterval(this.statsInterval);
                     this.statsInterval = setInterval(() => this.fetchOBSStats(), 3000);
                     this.fetchOBSStats();
-                    
+
                     this.fetchAudioStatus();
+                    await this.fetchAudioSources();
                 },
-                
+
+                cancelReconnect(silent = false) {
+                    if (this.reconnectInterval) {
+                        clearInterval(this.reconnectInterval);
+                        this.reconnectInterval = null;
+                    }
+                    this.isReconnecting = false;
+                    this.reconnectAttempts = 0;
+                    if (!silent) {
+                        this.shouldReconnect = false;
+                        this.showToast('Reconexão cancelada', 'info');
+                    }
+                },
+
                 startAutoReconnect() {
                     if (this.reconnectInterval) return;
                     this.isReconnecting = true;
-                    this.showToast('Conexão perdida. Tentando reconectar...', 'warning');
-                    
+                    this.reconnectAttempts = 0;
+                    this.showToast('Conexão perdida com o OBS. Tentando reconectar...', 'warning');
+
                     this.reconnectInterval = setInterval(async () => {
                         if (this.connected) {
-                            clearInterval(this.reconnectInterval);
-                            this.reconnectInterval = null;
-                            this.isReconnecting = false;
+                            this.cancelReconnect(true);
                             return;
                         }
-                        
+
+                        if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+                            this.cancelReconnect(true);
+                            this.shouldReconnect = false;
+                            this.obsConnectionError = 'Falha ao reconectar após 3 tentativas. Verifique o OBS e tente novamente.';
+                            this.showToast('Não foi possível reconectar ao OBS', 'error');
+                            return;
+                        }
+
+                        this.reconnectAttempts += 1;
+
                         try {
-                            let protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-                            let connectionUrl = this.obsIp.includes('://') ? this.obsIp : `${protocol}${this.obsIp}:${this.obsPort}`;
-                            
-                            await this.obs.connect(connectionUrl, this.obsPassword);
+                            const connectionUrl = this.getOBSConnectionUrl();
+                            const connectOpts = this.liveVuEnabled ? { eventSubscriptions: 2047 | 65536 } : undefined;
+                            await this.obs.connect(connectionUrl, this.obsPassword, connectOpts);
                             this.connected = true;
-                            this.isReconnecting = false;
-                            
-                            clearInterval(this.reconnectInterval);
-                            this.reconnectInterval = null;
-                            
+                            this.obsDroppedUnexpectedly = false;
+                            this.cancelReconnect(true);
+                            this.obsConnectionError = '';
                             this.showToast('Reconectado com sucesso!', 'success');
-                            this.onConnectSuccess();
+                            await this.onConnectSuccess();
                         } catch (e) {
-                            // Falha silenciosa para tentar no próximo ciclo de 5s
+                            if (e?.code === 4009) {
+                                this.cancelReconnect(true);
+                                this.shouldReconnect = false;
+                                this.obsConnectionError = 'Senha do OBS WebSocket incorreta.';
+                            }
                         }
                     }, 5000);
                 },
-                
+
+                getOBSConnectionUrl() {
+                    const host = String(this.obsIp || '').trim();
+                    if (host.includes('://')) return host;
+
+                    const port = String(this.obsPort || '').trim();
+                    return `${this.obsProtocol}${host}${port ? `:${port}` : ''}`;
+                },
+
                 async fetchOBSStats() {
                     if (!this.connected) return;
                     try {
@@ -589,20 +1540,20 @@
                             fps: stats.activeFps,
                             freeDiskSpace: stats.availableDiskSpace / 1024
                         };
-                    } catch (e) {}
+                    } catch (e) { }
                 },
-                
+
                 getHotkeyLabel(action) {
                     const labels = {
                         sendLT: 'Enviar LT (Ao Vivo)',
                         hideLT: 'Ocultar LT (Parar)',
                         toggleMute: 'Mudo / Áudio',
-                        toggleStream: 'Iniciar/Parar Live',
+                        toggleStream: 'Iniciar/Encerrar Live',
                         toggleRecord: 'Iniciar/Parar Gravação'
                     };
                     return labels[action] || action;
                 },
-                
+
                 formatKeyLabel(key) {
                     if (!key) return 'Nenhum';
                     return key
@@ -615,31 +1566,58 @@
                         .replace('Escape', 'Esc')
                         .replace('Space', 'Espaço');
                 },
-                
+
                 recordHotkey(action) {
                     this.recordingHotkeyAction = action;
                 },
-                
+
+                resetHotkeys() {
+                    this.hotkeys = { ...DEFAULT_HOTKEYS };
+                    this.recordingHotkeyAction = null;
+                    localStorage.setItem('obs_hotkeys', JSON.stringify(this.hotkeys));
+                    this.showToast('Atalhos restaurados para o padrão', 'info');
+                },
+
                 handleGlobalKeyDown(e) {
-                    // Gravar atalho
                     if (this.recordingHotkeyAction) {
                         e.preventDefault();
+                        if (e.code === 'Escape') {
+                            this.recordingHotkeyAction = null;
+                            return;
+                        }
                         this.hotkeys[this.recordingHotkeyAction] = e.code;
                         localStorage.setItem('obs_hotkeys', JSON.stringify(this.hotkeys));
                         this.recordingHotkeyAction = null;
                         this.showToast('Atalho atualizado!', 'success');
                         return;
                     }
-                    
-                    // Ignora atalhos ao escrever em inputs
-                    if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
+
+                    const activeTag = document.activeElement?.tagName;
+                    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
                         return;
                     }
-                    
+
+                    // Não intercepta combinações de navegador (Cmd+R, Ctrl+S, etc.)
+                    if (e.ctrlKey || e.metaKey || e.altKey) {
+                        return;
+                    }
+
+                    if (e.key === '?' && !this.shortcutsModalOpen) {
+                        e.preventDefault();
+                        this.shortcutsModalOpen = true;
+                        return;
+                    }
+
+                    if (this.shortcutsModalOpen || this.obsPopoverOpen) {
+                        return;
+                    }
+
                     if (e.code === this.hotkeys.sendLT) {
+                        if (!this.connected || !this.name) return;
                         e.preventDefault();
                         this.sendGC('SHOW');
                     } else if (e.code === this.hotkeys.hideLT) {
+                        if (!this.connected || !this.gcVisible) return;
                         e.preventDefault();
                         this.sendGC('HIDE');
                     } else if (e.code === this.hotkeys.toggleMute) {
@@ -653,26 +1631,25 @@
                         this.toggleRecord();
                     }
                 },
-                
+
                 async changeScene(sceneName) {
                     if (!this.connected) return;
                     try {
                         await this.obs.call('SetCurrentProgramScene', { sceneName });
-                        this.fetchSceneItems(sceneName);
-                    } catch (error) {}
+                        await this.fetchSceneItems(sceneName);
+                    } catch (error) { }
                 },
-                
+
                 async fetchSceneItems(sceneName) {
                     if (!this.connected || !sceneName) return;
                     try {
                         const { sceneItems } = await this.obs.call('GetSceneItemList', { sceneName });
-                        // A API do OBS 5.0+ retorna os itens na ordem do bottom pro topo. Nós invertemos.
                         this.currentSceneItems = sceneItems.reverse();
                     } catch (e) {
                         this.currentSceneItems = [];
                     }
                 },
-                
+
                 async toggleSceneItem(item) {
                     if (!this.connected) return;
                     try {
@@ -682,10 +1659,10 @@
                             sceneItemId: item.sceneItemId,
                             sceneItemEnabled: targetState
                         });
-                        
+
                         this.currentSceneItems = this.currentSceneItems.map(i => {
                             if (i.sceneItemId == item.sceneItemId) {
-                                i.sceneItemEnabled = targetState;
+                                return { ...i, sceneItemEnabled: targetState };
                             }
                             return i;
                         });
@@ -711,16 +1688,22 @@
                     this.updateLoop();
                     this.previewInterval = setInterval(() => this.updateLoop(), interval);
                 },
-                
+
+                togglePreviewPause() {
+                    this.previewPaused = !this.previewPaused;
+                    this.showToast(this.previewPaused ? 'Preview pausado (economia de banda)' : 'Preview retomado', 'info');
+                    if (!this.previewPaused) {
+                        this.updateLoop();
+                    }
+                },
+
                 async updateLoop() {
-                    if (!this.connected) return;
-                    if (this.previewBusy) return;
+                    if (!this.connected || this.previewBusy) return;
                     this.previewBusy = true;
-                    
+
                     try {
-                        if (this.currentScene) {
+                        if (this.currentScene && !document.hidden && !this.previewPaused) {
                             const { width, height, quality } = this.getPreviewSettings();
-                            
                             const { imageData } = await this.obs.call('GetSourceScreenshot', {
                                 sourceName: this.currentScene,
                                 imageFormat: 'jpeg',
@@ -730,8 +1713,8 @@
                             });
                             this.previewImage = imageData;
                         }
-                    } catch(e) {}
-                    
+                    } catch (e) { }
+
                     try {
                         if (this.isStreaming) {
                             const { outputTimecode } = await this.obs.call('GetStreamStatus');
@@ -741,12 +1724,12 @@
                             const { outputTimecode } = await this.obs.call('GetRecordStatus');
                             if (outputTimecode) this.recordTimecode = outputTimecode.split('.')[0];
                         }
-                    } catch(e) {}
+                    } catch (e) { }
                     finally {
                         this.previewBusy = false;
                     }
                 },
-                
+
                 async fetchAudioStatus() {
                     if (!this.connected || !this.audioSourceName) return;
                     try {
@@ -754,9 +1737,9 @@
                         this.isMuted = inputMuted;
                         const { inputVolumeMul } = await this.obs.call('GetInputVolume', { inputName: this.audioSourceName });
                         this.audioVolume = inputVolumeMul;
-                    } catch (e) {}
+                    } catch (e) { }
                 },
-                
+
                 async updateVolume() {
                     if (!this.connected) return;
                     try {
@@ -764,56 +1747,85 @@
                             inputName: this.audioSourceName,
                             inputVolumeMul: parseFloat(this.audioVolume)
                         });
-                    } catch(e) {}
+                    } catch (e) { }
                 },
-                
+
                 async toggleStream() {
                     if (!this.connected) return;
                     if (this.isStreaming) {
-                        if (confirm("ATENÇÃO: Você tem certeza que deseja ENCERRAR a TRANSMISSÃO?")) {
+                        if (confirm('ATENÇÃO: Deseja ENCERRAR a transmissão ao vivo?')) {
                             await this.obs.call('StopStream');
                         }
                     } else {
-                        await this.obs.call('StartStream');
+                        if (confirm('Confirmar início da transmissão ao vivo?')) {
+                            await this.obs.call('StartStream');
+                        }
                     }
                 },
-                
+
                 async toggleRecord() {
                     if (!this.connected) return;
                     if (this.isRecording) {
-                        if (confirm("ATENÇÃO: Você tem certeza que deseja PARAR a GRAVAÇÃO?")) {
+                        if (confirm('ATENÇÃO: Deseja PARAR a gravação?')) {
                             await this.obs.call('StopRecord');
                         }
                     } else {
-                        await this.obs.call('StartRecord');
+                        if (confirm('Confirmar início da gravação?')) {
+                            await this.obs.call('StartRecord');
+                        }
                     }
                 },
-                
+
+                sanitizeSpeakers(list) {
+                    return list
+                        .filter(item => item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim())
+                        .map((item, idx) => ({
+                            id: item.id ?? idx + 1,
+                            name: String(item.name).trim().slice(0, 120),
+                            role: typeof item.role === 'string' ? item.role.trim().slice(0, 240) : '',
+                            ...(typeof item.profile === 'string' ? { profile: item.profile.trim().slice(0, 40) } : {})
+                        }));
+                },
+
                 loadJSON(event) {
                     const file = event.target.files[0];
                     if (!file) return;
-                    
+
                     const reader = new FileReader();
                     reader.onload = (e) => {
                         try {
                             const data = JSON.parse(e.target.result);
                             if (Array.isArray(data)) {
-                                this.speakers = data;
+                                this.speakers = this.sanitizeSpeakers(data);
                                 this.showToast('Lista de palestrantes carregada', 'success');
-                            } else if (data && data.speakers && Array.isArray(data.speakers)) {
-                                this.speakers = data.speakers;
-                                if (data.settings) {
-                                    this.projectSettings = data.settings;
+                            } else if (data && Array.isArray(data.speakers)) {
+                                this.speakers = this.sanitizeSpeakers(data.speakers);
+                                if (data.hotkeys && typeof data.hotkeys === 'object') {
+                                    this.hotkeys = { ...DEFAULT_HOTKEYS, ...data.hotkeys };
+                                    localStorage.setItem('obs_hotkeys', JSON.stringify(this.hotkeys));
                                 }
-                                this.showToast('Projeto de LT importado', 'success');
+                                if (data.settings && typeof data.settings === 'object') {
+                                    this.projectSettings = data.settings;
+                                    if (typeof data.settings.ltObsChannel === 'string') {
+                                        this.liveChannel = data.settings.ltObsChannel.trim().slice(0, 40) || 'principal';
+                                    }
+                                    if (typeof data.settings.audioSourceName === 'string' && data.settings.audioSourceName) {
+                                        this.audioSourceName = data.settings.audioSourceName;
+                                    }
+                                }
+                                this.showToast('Configuração e lista importadas', 'success');
                             } else {
                                 this.showToast('Formato inválido de arquivo', 'error');
                                 return;
                             }
-                            // Persiste a lista importada no localStorage
+                            this.selectedSpeakerIndex = null;
+                            this.name = '';
+                            this.role = '';
                             localStorage.setItem('obs_speakers', JSON.stringify(this.speakers));
                         } catch (err) {
                             this.showToast('Erro ao ler o arquivo JSON', 'error');
+                        } finally {
+                            event.target.value = '';
                         }
                     };
                     reader.readAsText(file);
@@ -826,11 +1838,12 @@
                         { id: 3, name: "Prof. Marcos Lima", role: "Palestrante Principal" },
                         { id: 4, name: "Juliana Mendes", role: "Gestora de Produto" }
                     ];
-                    this.showToast("Palestrantes de demonstração carregados", "success");
+                    localStorage.setItem('obs_speakers', JSON.stringify(this.speakers));
+                    this.showToast("Palestrantes de exemplo carregados", "success");
                 },
-                
+
                 applySelectedSpeaker() {
-                    const index = parseInt(this.selectedSpeakerIndex);
+                    const index = parseInt(this.selectedSpeakerIndex, 10);
                     if (index >= 0 && this.speakers[index]) {
                         this.name = this.speakers[index].name;
                         this.role = this.speakers[index].role;
@@ -839,12 +1852,30 @@
                         this.role = '';
                     }
                 },
-                
+
+                persistOnAirState() {
+                    try {
+                        if (this.gcVisible) {
+                            sessionStorage.setItem('obs_desk_on_air', JSON.stringify({
+                                gcVisible: true,
+                                onAirName: this.onAirName,
+                                onAirChannel: this.onAirChannel,
+                                liveSpeakerIndex: this.liveSpeakerIndex
+                            }));
+                        } else {
+                            sessionStorage.removeItem('obs_desk_on_air');
+                        }
+                    } catch (e) { }
+                },
+
                 async sendGC(action) {
                     if (!this.connected) return;
 
                     const normalizedAction = String(action || '').toLowerCase();
-                    const channel = String(this.liveChannel || 'principal').trim().slice(0, 40) || 'principal';
+                    const activeChannel = normalizedAction === 'hide'
+                        ? (this.onAirChannel || String(this.liveChannel || 'principal').trim().slice(0, 40) || 'principal')
+                        : (String(this.liveChannel || 'principal').trim().slice(0, 40) || 'principal');
+
                     const selectedSpeaker = this.speakers[Number(this.selectedSpeakerIndex)] || {};
                     const state = normalizedAction === 'show'
                         ? {
@@ -854,7 +1885,7 @@
                             ...(selectedSpeaker.profile ? { profile: selectedSpeaker.profile } : {})
                         }
                         : null;
-                    
+
                     try {
                         await this.obs.call('CallVendorRequest', {
                             vendorName: 'obs-browser',
@@ -864,19 +1895,33 @@
                                 event_data: {
                                     origin: 'painel-controle',
                                     action: normalizedAction,
-                                    channel,
+                                    channel: activeChannel,
                                     state
                                 }
                             }
                         });
-                        this.gcVisible = normalizedAction === 'show';
-                        this.liveSpeakerIndex = normalizedAction === 'show' ? this.selectedSpeakerIndex : null;
-                        this.showToast(normalizedAction === 'show' ? `LT enviado no canal ${channel}` : `LT ocultado no canal ${channel}`, 'success');
+
+                        if (normalizedAction === 'show') {
+                            this.gcVisible = true;
+                            this.possiblyOnAir = false;
+                            this.onAirName = String(this.name || '').slice(0, 120);
+                            this.onAirChannel = activeChannel;
+                            this.liveSpeakerIndex = this.selectedSpeakerIndex;
+                            this.showToast(`LT enviado no canal ${activeChannel}`, 'success');
+                        } else {
+                            this.gcVisible = false;
+                            this.possiblyOnAir = false;
+                            this.onAirName = '';
+                            this.onAirChannel = '';
+                            this.liveSpeakerIndex = null;
+                            this.showToast(`LT ocultado no canal ${activeChannel}`, 'success');
+                        }
+                        this.persistOnAirState();
                     } catch (error) {
                         this.showToast(error?.message || 'Erro ao enviar comando LT', 'error');
                     }
                 },
-                
+
                 async toggleMute() {
                     if (!this.connected) return;
                     try {
@@ -886,16 +1931,119 @@
                         this.showToast(`Fonte '${this.audioSourceName}' não encontrada`, 'error');
                     }
                 },
-                
+
+                currentVuPercent(sourceName, fallbackVolume, muted) {
+                    if (muted) return 0;
+                    if (this.liveVuEnabled && this.connected && typeof this.vuLevels[sourceName] === 'number') {
+                        return this.vuLevels[sourceName];
+                    }
+                    return Math.min(100, Math.round((parseFloat(fallbackVolume) || 0) * 100));
+                },
+
+                async toggleChannelMute(channel) {
+                    if (!this.connected || !channel) return;
+                    try {
+                        await this.obs.call('ToggleInputMute', { inputName: channel.name });
+                    } catch (e) {
+                        this.showToast(`Erro ao mutar '${channel.name}'`, 'error');
+                    }
+                },
+
+                async updateChannelVolume(channel, value) {
+                    if (!this.connected || !channel) return;
+                    const vol = parseFloat(value);
+                    channel.volume = vol;
+                    if (channel.name === this.audioSourceName) {
+                        this.audioVolume = vol;
+                    }
+                    try {
+                        await this.obs.call('SetInputVolume', {
+                            inputName: channel.name,
+                            inputVolumeMul: vol
+                        });
+                    } catch (e) { }
+                },
+
+                async fetchAudioSources() {
+                    if (!this.connected) return;
+                    try {
+                        const { inputs } = await this.obs.call('GetInputList');
+                        const checks = await Promise.allSettled(
+                            inputs.map(async (inp) => {
+                                const [volRes, muteRes] = await Promise.all([
+                                    this.obs.call('GetInputVolume', { inputName: inp.inputName }),
+                                    this.obs.call('GetInputMute', { inputName: inp.inputName })
+                                ]);
+                                return {
+                                    name: inp.inputName,
+                                    volume: volRes.inputVolumeMul,
+                                    muted: muteRes.inputMuted
+                                };
+                            })
+                        );
+
+                        const validChannels = checks
+                            .filter(r => r.status === 'fulfilled')
+                            .map(r => r.value);
+
+                        this.audioChannels = validChannels;
+                        this.audioSources = validChannels.map(c => c.name);
+
+                        if (!this.audioSources.includes(this.audioSourceName)) {
+                            this.audioSourceName = this.audioSources[0] || '';
+                        }
+                        await this.fetchAudioStatus();
+                    } catch (e) {
+                        this.showToast('Falha ao listar fontes de áudio', 'error');
+                    }
+                },
+
+                toggleFullscreen() {
+                    const el = this.$refs.previewContainer;
+                    if (!el) return;
+                    if (!document.fullscreenElement) {
+                        el.requestFullscreen().catch(err => {
+                            this.showToast(`Erro ao ativar tela cheia: ${err.message}`, 'error');
+                        });
+                    } else {
+                        document.exitFullscreen();
+                    }
+                },
+
+                exportJSON() {
+                    const data = {
+                        speakers: this.speakers,
+                        hotkeys: this.hotkeys,
+                        settings: {
+                            obsProtocol: this.obsProtocol,
+                            obsIp: this.obsIp,
+                            obsPort: this.obsPort,
+                            audioSourceName: this.audioSourceName,
+                            ltObsChannel: this.liveChannel,
+                            obsPreviewQuality: this.previewQuality
+                        }
+                    };
+                    const json = JSON.stringify(data, null, 2);
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'obs-desk-config.json';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    this.showToast('Configuração exportada (sem senha)', 'success');
+                },
+
                 showToast(message, type) {
-                    const id = Date.now();
+                    const id = Date.now() + Math.random();
                     this.toasts.push({ id, message, type });
                     setTimeout(() => {
                         this.toasts = this.toasts.filter(t => t.id !== id);
-                    }, 3000);
+                    }, 3500);
                 }
             }));
         });
     </script>
 </body>
+
 </html>
